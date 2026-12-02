@@ -1,0 +1,40 @@
+---
+# Example: rename a speaker from the transcript chip.
+# On main one chip click may open several popovers, so step and edit
+# targets that can match many elements pin nth: 0.
+topic: speaker-chip-rename
+title: Rename a speaker from the transcript chip
+scenario: meeting-speakers
+themes: [dark, light]
+acceptance:
+  - Clicking any Them 1 chip opens one name box
+  - The box says how many lines the new name applies to
+  - Save renames the chips; Escape closes the box
+states:
+  - id: transcript
+  - id: editing
+    steps:
+      - click: {testid: meetings-speaker-chip, nth: 0}
+      - fill:
+          target: {testid: meetings-speaker-chip-input, nth: 0}
+          value: Priya Raman
+edits:
+  - states: [editing]
+    target: {testid: meetings-speaker-chip-input, nth: 0}
+    after: >-
+      <p class="text-muted-foreground m-0 text-[11px]">Renames all 6 lines
+      of Them 1</p>
+  - states: [editing]
+    target: {testid: meetings-speaker-chip-save, nth: 0}
+    text: Rename
+interactions:
+  - on: {click: {testid: meetings-speaker-chip, all: true}}
+    do: [{goto: editing}]
+  - on: {click: {testid: meetings-speaker-chip-save, nth: 0}}
+    do:
+      - setText:
+          target: {testid: meetings-speaker-chip, all: true}
+          from: {testid: meetings-speaker-chip-input, nth: 0}
+      - goto: transcript
+  - on: {key: Escape}
+    do: [{goto: transcript}]

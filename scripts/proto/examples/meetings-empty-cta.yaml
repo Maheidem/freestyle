@@ -1,0 +1,24 @@
+---
+# Example: sharper copy for the empty meetings page.
+topic: meetings-empty-cta
+title: Clearer first-run call to action on Meetings
+scenario: meetings-empty
+acceptance:
+  - The empty state says what a meeting recording gives you
+  - The import button names the action
+states:
+  - id: empty
+edits:
+  - target: {role: heading, name: No meetings yet}
+    text: Your meetings, transcribed on this Mac
+  - target:
+      text: >-
+        Start a recording from here or from the menu bar. Finished
+        meetings show up in this list.
+    text: >-
+      Record a call or import a file. You get a transcript with speakers
+      and a summary, all on device.
+  - target: {testid: meetings-import-choose-file}
+    text: Import a recording…
+  - target: {text: or drop an audio file here}
+    addClass: text-foreground

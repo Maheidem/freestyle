@@ -139,3 +139,6 @@ unsup.tsv
 /scripts/meeting-v2/**/results.md
 /scripts/meeting-v2/**/results.json
 /scripts/meeting-v2/**/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json
+
+# pnpm proto working folders (specs/proto-tool.md)
+.proto/

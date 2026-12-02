@@ -132,6 +132,10 @@ jobs:
       - name: Check unused files and dependencies
         run: pnpm run knip
 
+      # The no-app half of pnpm proto (spec schema, compiler, runtime, outline).
+      - name: Proto tool tests
+        run: pnpm proto:test
+
       # Isolation guard hook (.claude/settings.json PreToolUse): allow/block table.
       - name: Guard hook tests
         run: bash scripts/guard-hook.test.sh
