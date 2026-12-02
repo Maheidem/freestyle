@@ -32,6 +32,7 @@ cause is unclear, ask Claude before improvising:
 | --- | --- | --- | --- |
 | 0 | Session start | `bash scripts/branch-status.sh` (`--fix` closes out merged PRs) | `Result: 0 problem(s)` |
 | 1 | Start work | `bash scripts/branch-start.sh feat/topic <issue> "<goal>" "<spec#section>"` | draft PR URL printed |
+| 1b | Prototype (visible UI change, before code) | `pnpm proto run <topic>` — `.agents/skills/pi-proto/SKILL.md` | owner approved `review.html` via `ask_user` |
 | 2 | Change + local checks | `pnpm biome check .`; `pnpm --filter @openstyle/server test tests/<file>.test.ts` (no `--`); electron: `pnpm --filter @openstyle/electron typecheck` | all green |
 | 3 | Commit + push | `git commit` (Conventional Commit), `git push` | pushed |
 | 4 | Ship the PR | `bash scripts/branch-ship.sh <pr>` | `PR #n merged` + `0 problem(s)` |

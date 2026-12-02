@@ -1,0 +1,48 @@
+---
+# Example: language filter chips above the dictation history. The chips
+# are mock HTML inserted after the search row; clicks toggle their look.
+topic: history-filter
+title: Filter the history by language
+scenario: dictation-history
+route: /
+acceptance:
+  - A row of language chips sits above the history list
+  - Clicking a chip toggles its selected look
+states:
+  - id: history
+edits:
+  - target: {css: "div.mb-6:has(> div input[type=text])"}
+    after: >-
+      <div class="mb-4 flex gap-2">
+      <button type="button" data-chip="en" class="border-border
+      text-muted-foreground rounded-full border px-3 py-1
+      text-[12px]">English</button>
+      <button type="button" data-chip="pt" class="border-border
+      text-muted-foreground rounded-full border px-3 py-1
+      text-[12px]">Português</button>
+      <button type="button" data-chip="es" class="border-border
+      text-muted-foreground rounded-full border px-3 py-1
+      text-[12px]">Español</button>
+      </div>
+interactions:
+  - on: {click: {css: "[data-chip=en]"}}
+    do:
+      - toggleClass:
+          target: {css: "[data-chip=en]"}
+          class: >-
+            bg-[var(--accent-passive-tint)]
+            text-[color:var(--accent-passive-ink)]
+  - on: {click: {css: "[data-chip=pt]"}}
+    do:
+      - toggleClass:
+          target: {css: "[data-chip=pt]"}
+          class: >-
+            bg-[var(--accent-passive-tint)]
+            text-[color:var(--accent-passive-ink)]
+  - on: {click: {css: "[data-chip=es]"}}
+    do:
+      - toggleClass:
+          target: {css: "[data-chip=es]"}
+          class: >-
+            bg-[var(--accent-passive-tint)]
+            text-[color:var(--accent-passive-ink)]

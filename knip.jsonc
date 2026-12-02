@@ -31,8 +31,6 @@
     "site/main.js",
     // Run by hand (scripts/site-captures/README.md), not imported anywhere.
     "scripts/site-captures/*.mjs",
-    // Run by hand (.claude/skills/prototype-snapshot/SKILL.md), not imported anywhere.
-    "scripts/prototype-snapshot/*.mjs",
     // Built manually for the stable local Privacy identity.
     "scripts/test-runner/**",
     // The real-agent MCP harness (specs/mcp.md 9.4): run by hand with node.
@@ -71,6 +69,18 @@
     "apps/electron/src/renderer/src/env.d.ts"
   ],
   "workspaces": {
+    // The pnpm proto tool (specs/proto-tool.md). package.json scripts reach
+    // cli.mts and the tests; runtime.js is inlined into review.html by path,
+    // scenario modules load by dynamic import, snapshot.mjs and the Play-mode
+    // live check (play-check.mts) run by hand.
+    ".": {
+      "entry": [
+        "scripts/proto/runtime.js",
+        "scripts/proto/play-check.mts",
+        "scripts/proto/scenarios/*.mts",
+        "scripts/prototype-snapshot/snapshot.mjs"
+      ]
+    },
     "apps/electron": {
       "entry": [
         "electron.vite.config.ts",
