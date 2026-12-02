@@ -237,9 +237,17 @@ step "1. Preflight"
 for tool in gh jq node pnpm xcrun codesign "$PYTHON_BIN"; do
   command -v "$tool" > /dev/null || die "missing tool: $tool"
 done
+# Node major must match .node-version: on Node 26 the search tests die with a
+# node:sqlite RangeError (2026-12-02). Switch to the Homebrew keg, else stop.
 want_node="$(cat .node-version)"
-[ "$(node -p 'process.versions.node.split(".")[0]')" = "${want_node%%.*}" ] ||
-  echo "WARN: node $(node --version), CI uses node $want_node (.node-version)."
+node_major() { node -p 'process.versions.node.split(".")[0]'; }
+if [ "$(node_major)" != "${want_node%%.*}" ]; then
+  keg="/opt/homebrew/opt/node@${want_node%%.*}/bin"
+  [ -x "$keg/node" ] || die "node $(node --version) but .node-version is $want_node. Install: brew install node@${want_node%%.*}"
+  export PATH="$keg:$PATH"
+  echo "node: switched to $(node --version) from $keg (.node-version $want_node)"
+fi
+: "${GH_TOKEN:=$(gh auth token -u Maheidem)}"; export GH_TOKEN
 run git fetch --quiet --prune --tags origin
 [ -z "$(git status --porcelain)" ] || die "the working tree is not clean:
 $(git status --short)"

@@ -119,6 +119,8 @@ Repeatable procedures live as skills. Check them before you start a task; do not
 
 pi children start without skills or context files, so every pi brief must name the skill files to read first.
 
+**pi sessions** load `.agents/skills/` (see its `README.md`): pi-only skills are real `pi-*` folders there (start with `pi-ship-flow`, release: `pi-release`); Claude Code skills are shared with pi by symlink. Helper scripts for every step: `scripts/branch-start.sh`, `scripts/branch-ship.sh`, `scripts/release-local.sh` (selects Node 22 itself), `scripts/release-verify.sh`.
+
 ## LLM design ethos (owner rule, 2026-10-26)
 
 **Specialization over over-prompting.** The app runs small local models (Gemma 4 E2B by default). A small model does one focused job well and many jobs badly. This rule applies to every LLM feature in the app.
