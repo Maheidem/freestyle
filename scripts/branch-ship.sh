@@ -26,8 +26,12 @@ while :; do
   state=$(view state .state)
   [ "$state" = MERGED ] && break
   [ "$state" = OPEN ] || { echo "PR #$pr is $state"; exit 1; }
-  status=$(view statusCheckRollup '[.statusCheckRollup[]|select(.name=="CI Status")|.conclusion][0] // "PENDING"')
+  # An empty conclusion (run queued or in progress) reads as PENDING too.
+  status=$(view statusCheckRollup '[.statusCheckRollup[]|select(.name=="CI Status")|.conclusion|select(. != null and . != "")][0] // "PENDING"')
   merge_state=$(view mergeStateStatus .mergeStateStatus)
+  if [ "$(view statusCheckRollup '[.statusCheckRollup[]|select(.name=="CI Status")]|length')" = 0 ]; then
+    echo "$(date +%H:%M) no CI run for head $(view headRefOid .headRefOid | cut -c1-8) yet"
+  fi
   echo "$(date +%H:%M) CI Status=$status mergeState=$merge_state"
   case "$status" in
     FAILURE|CANCELLED|TIMED_OUT)
