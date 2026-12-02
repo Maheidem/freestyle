@@ -11,6 +11,11 @@ import {
 } from "@renderer/components/ui/dialog";
 import { Input } from "@renderer/components/ui/input";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@renderer/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -21,7 +26,8 @@ import { getClient } from "@renderer/lib/api";
 import { cn } from "@renderer/lib/utils";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SpeakerRow, SpeakersResponse } from "./types";
+import { segmentSpeakerLabel } from "./shared";
+import type { SpeakerRow, SpeakersResponse, TranscriptSegment } from "./types";
 
 // ---------------------------------------------------------------------------
 // Meeting speaker naming (specs/meeting-speaker-naming.md §7): the
@@ -382,5 +388,236 @@ export function SpeakersDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Inline speaker editor (click-to-edit): the transcript chip of a "Them N"
+// segment opens a Popover with just a name input and Save/Cancel. It is a
+// deliberate sibling of the Speakers dialog, not a reuse of it: the dialog
+// commits on blur and carries merge/unmerge, the popover is a
+// read-while-naming affordance, so it never auto-saves.
+// ---------------------------------------------------------------------------
+
+/** The value a freshly opened editor shows: the confirmed name, else the
+ * suggestion, else "" — same idiom as SpeakerRowEditor. */
+export function initialSpeakerName(row: SpeakerRow | undefined): string {
+  return row?.displayName ?? row?.suggestedName ?? "";
+}
+
+/** Body of the PATCH: a blank name clears the confirmation (null), an
+ * explicit name confirms it. Same idiom as SpeakerRowEditor. */
+export function speakerPatchBody(name: string): {
+  displayName: string | null;
+} {
+  const next = name.trim();
+  return { displayName: next || null };
+}
+
+/** The chip looks exactly like the plain span it replaces, plus a
+ * pointer/hover affordance and a data-testid hook. */
+const CHIP_CLASSES =
+  "mono inline-block max-w-[140px] truncate align-bottom whitespace-nowrap rounded-[5px] px-[7px] py-[2.5px] text-[9px] font-medium uppercase tracking-[0.1em]";
+
+export function SpeakerChip({
+  seg,
+  meetingId,
+  row,
+  mergeTargetName,
+  attendeeNames,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  seg: TranscriptSegment;
+  meetingId: string;
+  /** The speaker row of this segment's label, or undefined while the query
+   * has not resolved — everything about the editor degrades gracefully. */
+  row: SpeakerRow | undefined;
+  /** Display name of the merge target, resolved by the caller from the
+   * cached speakers query (undefined when the segment is not merged). */
+  mergeTargetName: string | undefined;
+  attendeeNames: string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Called after the PATCH succeeds: invalidate + close the popover. */
+  onSaved: () => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+  const label = segmentSpeakerLabel(seg, t);
+  // Me / Unidentified are not editable (no speakerLabel, or not "Them"):
+  // they render exactly the plain span the transcript always had.
+  if (seg.speaker !== "Them" || !seg.speakerLabel) {
+    return (
+      <span
+        title={label}
+        className={cn(
+          CHIP_CLASSES,
+          seg.speaker === "Me"
+            ? "bg-transparent px-0 font-semibold text-foreground"
+            : "border border-border bg-transparent text-muted-foreground",
+        )}
+      >
+        {label}
+      </span>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-testid="meetings-speaker-chip"
+          aria-label={t("meetings.speakerEditChip", { name: label })}
+          title={label}
+          className={cn(
+            CHIP_CLASSES,
+            "cursor-pointer bg-[var(--accent-passive-tint)] text-[color:var(--accent-passive-ink)] transition-opacity hover:opacity-80",
+          )}
+        >
+          {label}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72">
+        <InlineSpeakerEditor
+          meetingId={meetingId}
+          label={seg.speakerLabel}
+          row={row}
+          mergeTargetName={mergeTargetName}
+          attendeeNames={attendeeNames}
+          onSaved={onSaved}
+          onClose={() => onOpenChange(false)}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function InlineSpeakerEditor({
+  meetingId,
+  label,
+  row,
+  mergeTargetName,
+  attendeeNames,
+  onSaved,
+  onClose,
+}: {
+  meetingId: string;
+  label: string;
+  row: SpeakerRow | undefined;
+  mergeTargetName: string | undefined;
+  attendeeNames: string[];
+  onSaved: () => void;
+  onClose: () => void;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+  const [name, setName] = useState(() => initialSpeakerName(row));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const listId = useId();
+
+  // Re-seed the input whenever the row changes (name confirmed elsewhere,
+  // or the query refetched) and clear a stale error.
+  useEffect(() => {
+    setName(initialSpeakerName(row));
+    setError(false);
+  }, [row]);
+
+  const save = useCallback(async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(false);
+    try {
+      const res = await getClient().api.meetings[":id"].speakers[
+        ":label"
+      ].$patch({
+        param: { id: meetingId, label },
+        json: speakerPatchBody(name),
+      });
+      if (!res.ok) {
+        setError(true);
+        return;
+      }
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  }, [saving, meetingId, label, name, onSaved]);
+
+  const titleName =
+    row?.displayName ?? t("meetings.themNumbered", { n: label });
+  const title = row
+    ? t("meetings.speakerEditTitle", {
+        name: titleName,
+        count: row.segmentCount,
+      })
+    : titleName;
+
+  return (
+    <>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-foreground m-0 text-[12.5px] font-medium">{title}</p>
+        {row?.mergedInto && mergeTargetName && (
+          <p className="text-muted-foreground m-0 text-[11px]">
+            {t("meetings.speakerEditMergedNote", {
+              name: mergeTargetName,
+              label: t("meetings.themNumbered", { n: label }),
+            })}
+          </p>
+        )}
+      </div>
+      {attendeeNames.length > 0 && (
+        <datalist id={listId}>
+          {attendeeNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+      )}
+      <Input
+        value={name}
+        maxLength={80}
+        list={attendeeNames.length > 0 ? listId : undefined}
+        placeholder={t(
+          attendeeNames.length > 0
+            ? "meetings.speakerNamePickHint"
+            : "meetings.speakerNamePlaceholder",
+        )}
+        aria-label={t("meetings.themNumbered", { n: label })}
+        onChange={(e) => {
+          setName(e.target.value);
+          setError(false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void save();
+          }
+        }}
+        className="h-8 text-[12.5px]"
+        data-testid="meetings-speaker-chip-input"
+      />
+      {error && (
+        <p
+          className="text-destructive m-0 text-[11px]"
+          data-testid="meetings-speaker-chip-error"
+        >
+          {t("meetings.speakerEditSaveFailed")}
+        </p>
+      )}
+      <div className="flex items-center justify-end gap-2">
+        <Button variant="outline" size="sm" className="h-8" onClick={onClose}>
+          {t("meetings.cancel")}
+        </Button>
+        <Button
+          size="sm"
+          className="h-8"
+          disabled={saving}
+          onClick={() => void save()}
+          data-testid="meetings-speaker-chip-save"
+        >
+          {saving ? t("meetings.saving") : t("meetings.save")}
+        </Button>
+      </div>
+    </>
   );
 }

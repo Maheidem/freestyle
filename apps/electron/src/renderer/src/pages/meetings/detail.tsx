@@ -102,7 +102,7 @@ import {
   StatusBadge,
   segmentSpeakerLabel,
 } from "./shared";
-import { attendeeNameOptions, SpeakersDialog } from "./speakers";
+import { attendeeNameOptions, SpeakerChip, SpeakersDialog } from "./speakers";
 import { SummaryVersions } from "./summary-versions";
 import { MeetingTagLine } from "./tag-controls";
 import { useAllTags, useSaveMeetingTags } from "./tags-data";
@@ -160,6 +160,11 @@ export function MeetingDetailView({
   // user last started an action. A reload resets it, so the note never lingers.
   const [noteFloor, setNoteFloor] = useState(() => Date.now());
   const [speakersOpen, setSpeakersOpen] = useState(false);
+  // The inline speaker editor in the transcript: one popover open at a time,
+  // keyed by the speaker label; clicking another chip replaces it.
+  const [speakerEditor, setSpeakerEditor] = useState<{
+    label: string;
+  } | null>(null);
   // The LLM inspector (specs/meeting-enhance-agentic.md 8.5). It stays in
   // memory until this view drops (`key={activeId}`); every entry shows only in
   // advanced mode.
@@ -280,6 +285,34 @@ export function MeetingDetailView({
       ),
     ),
   ];
+  // The transcript chip needs the same data the Speakers dialog uses, so it
+  // shares the one cached query and derives the lookup here, once.
+  const speakersByLabel = new Map(
+    (speakersData?.speakers ?? []).map((s) => [s.label, s]),
+  );
+  const attendeeNames = attendeeNameOptions(meeting?.calendar);
+  const mergeTargetNameFor = (
+    label: string | undefined,
+  ): string | undefined => {
+    if (!label) return undefined;
+    const row = speakersByLabel.get(label);
+    if (!row?.mergedInto) return undefined;
+    const target = speakersByLabel.get(row.mergedInto);
+    return (
+      target?.displayName ?? t("meetings.themNumbered", { n: row.mergedInto })
+    );
+  };
+  // The invalidate/close idiom of SpeakersDialog.onSaved, shared by the
+  // inline chip editor.
+  const saveSpeaker = useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.meetings.speakers(id),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.meetings.transcript(id),
+    });
+    setSpeakerEditor(null);
+  }, [id, queryClient]);
 
   // Persisted run status replaces the old component error state (8.9): the
   // newest run of each kind feeds the failure, interrupted and success notices.
@@ -1333,7 +1366,6 @@ export function MeetingDetailView({
                   row's label column shares one width and stays aligned. */}
                 <div className="grid grid-cols-[minmax(64px,max-content)_minmax(0,1fr)_max-content] gap-x-3 gap-y-3.5">
                   {transcript.map((seg) => {
-                    const label = segmentSpeakerLabel(seg, t);
                     return (
                       <div
                         key={
@@ -1350,29 +1382,31 @@ export function MeetingDetailView({
                         }
                       >
                         <span className="pt-0.5 text-right leading-none">
-                          <span
-                            title={label}
-                            className={cn(
-                              "mono inline-block max-w-[140px] truncate align-bottom whitespace-nowrap rounded-[5px] px-[7px] py-[2.5px] text-[9px] font-medium uppercase tracking-[0.1em]",
-                              seg.speaker === "Me"
-                                ? "bg-transparent px-0 font-semibold text-foreground"
-                                : seg.speakerLabel
-                                  ? // Confirmed name or numbered-but-unnamed
-                                    // "Them N" — a real, distinguishable
-                                    // speaker — gets the full accent-passive
-                                    // treatment (specs/meeting-speaker-naming.
-                                    // md §7.5).
-                                    "bg-[var(--accent-passive-tint)] text-[color:var(--accent-passive-ink)]"
-                                  : // Unidentified: a materially weaker claim
-                                    // (the diarizer couldn't attribute this
-                                    // line to anyone at all) — a muted
-                                    // outline, never the accent-passive fill
-                                    // (§3.3/§7.5).
-                                    "border border-border bg-transparent text-muted-foreground",
+                          <SpeakerChip
+                            seg={seg}
+                            meetingId={id}
+                            row={
+                              seg.speakerLabel
+                                ? speakersByLabel.get(seg.speakerLabel)
+                                : undefined
+                            }
+                            mergeTargetName={mergeTargetNameFor(
+                              seg.speakerLabel,
                             )}
-                          >
-                            {label}
-                          </span>
+                            attendeeNames={attendeeNames}
+                            open={
+                              seg.speakerLabel != null &&
+                              speakerEditor?.label === seg.speakerLabel
+                            }
+                            onOpenChange={(o) =>
+                              setSpeakerEditor(
+                                o && seg.speakerLabel
+                                  ? { label: seg.speakerLabel }
+                                  : null,
+                              )
+                            }
+                            onSaved={saveSpeaker}
+                          />
                         </span>
                         <p
                           className={cn(
@@ -1528,7 +1562,7 @@ export function MeetingDetailView({
         open={speakersOpen}
         onOpenChange={setSpeakersOpen}
         data={speakersData}
-        attendeeNames={attendeeNameOptions(meeting.calendar)}
+        attendeeNames={attendeeNames}
         // The dialog is modal, so it closes before the panel opens (8.6).
         onInspectSpeaker={
           advancedMode

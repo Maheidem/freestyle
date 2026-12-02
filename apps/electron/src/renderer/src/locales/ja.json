@@ -1471,6 +1471,10 @@
     "summaryPartial": "この要約は不完全です。モデルが出力の上限に達したため、最後の項目が欠けている可能性があります。再要約してやり直してください。",
     "close": "閉じる",
     "speakerUnidentified": "未識別",
+    "speakerEditChip": "{{name}} を編集",
+    "speakerEditTitle": "{{name}} — {{count}}件のセグメント",
+    "speakerEditMergedNote": "{{name}}に統合済み — 変更は{{label}}に適用されます",
+    "speakerEditSaveFailed": "保存できませんでした — もう一度お試しください。",
     "contextPlaceholder": "この会議のコンテキストを追加…",
     "calendar": {
       "linked": "カレンダーの予定",

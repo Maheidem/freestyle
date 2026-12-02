@@ -1795,6 +1795,10 @@
     "summaryPartial": "This summary is incomplete: the model reached its output limit, so the last items can be missing. Re-summarize to try again.",
     "close": "Close",
     "speakerUnidentified": "Unidentified",
+    "speakerEditChip": "Edit speaker {{name}}",
+    "speakerEditTitle": "{{name}} — {{count}} segments",
+    "speakerEditMergedNote": "Merged into {{name}} — changes apply to {{label}}",
+    "speakerEditSaveFailed": "Couldn't save — try again.",
     "contextPlaceholder": "Add context for this meeting…",
     "calendar": {
       "linked": "Calendar event",

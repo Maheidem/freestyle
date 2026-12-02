@@ -1474,6 +1474,10 @@
     "summaryPartial": "Ce résumé est incomplet : le modèle a atteint sa limite de sortie, les derniers éléments peuvent manquer. Relancez le résumé pour réessayer.",
     "close": "Fermer",
     "speakerUnidentified": "Non identifié",
+    "speakerEditChip": "Modifier l'orateur {{name}}",
+    "speakerEditTitle": "{{name}} — {{count}} segments",
+    "speakerEditMergedNote": "Fusionné avec {{name}} — les changements s'appliquent à {{label}}",
+    "speakerEditSaveFailed": "Enregistrement impossible — réessayez.",
     "contextPlaceholder": "Ajouter du contexte pour cette réunion…",
     "calendar": {
       "linked": "Événement du calendrier",
