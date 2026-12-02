@@ -38,6 +38,8 @@ export interface UseServers {
   addServer: (url: string, apiKey: string) => Promise<AddServerResult>;
   /** Delete the server and its configured models. */
   removeServer: (id: string) => Promise<void>;
+  /** Re-probe the server and update the cached view in place. */
+  refresh: (id: string) => Promise<ServerView | null>;
 }
 
 const EMPTY_SERVERS: ServerView[] = [];
@@ -99,6 +101,27 @@ export function useServers(): UseServers {
     [queryClient],
   );
 
+  const refresh = useCallback(
+    async (id: string): Promise<ServerView | null> => {
+      try {
+        const res = await getClient().api.servers[":id"].refresh.$post({
+          param: { id },
+        });
+        if (!res.ok) return null;
+        const updated = (await res.json()) as ServerView;
+        queryClient.setQueryData<ServerView[]>(queryKeys.servers, (list) =>
+          (list ?? []).map((s) => (s.id === id ? updated : s)),
+        );
+        // A re-probe can change which models the server lists.
+        await queryClient.invalidateQueries({ queryKey: queryKeys.models.all });
+        return updated;
+      } catch {
+        return null;
+      }
+    },
+    [queryClient],
+  );
+
   const removeServer = useCallback(
     async (id: string) => {
       await getClient().api.servers[":id"].$delete({ param: { id } });
@@ -117,6 +140,7 @@ export function useServers(): UseServers {
     refetch: query.refetch,
     addServer,
     removeServer,
+    refresh,
   };
 }
 

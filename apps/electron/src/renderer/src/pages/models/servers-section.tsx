@@ -47,7 +47,7 @@ export function ServersSection({
             <ServerRow
               key={server.id}
               server={server}
-              onRetry={() => void servers.refetch()}
+              onRefresh={() => servers.refresh(server.id)}
               onRemove={() => onRequestRemove(server)}
             />
           ))}
@@ -65,19 +65,29 @@ export function ServersSection({
 
 function ServerRow({
   server,
-  onRetry,
+  onRefresh,
   onRemove,
 }: {
   server: ServerView;
-  onRetry: () => void;
+  onRefresh: () => Promise<unknown> | void;
   onRemove: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
+  const [refreshing, setRefreshing] = useState(false);
   const errorKey = server.reachable
     ? null
     : (ERROR_KEYS[server.error ?? ""] ?? ERROR_KEYS.unreachable);
+
+  const handleRefresh = async (): Promise<void> => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div data-testid="server-row" className="flex items-center gap-3 px-4 py-3">
       <Server className="text-muted-foreground size-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="text-foreground truncate text-[13px] font-medium">
@@ -98,12 +108,19 @@ function ServerRow({
             : t("models.picker.modelCount", { count: server.models.length })}
         </div>
       </div>
-      {errorKey && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => void handleRefresh()}
+        disabled={refreshing}
+      >
+        {refreshing ? (
+          <Loader2 data-icon="inline-start" className="animate-spin" />
+        ) : (
           <RefreshCw data-icon="inline-start" />
-          {t("models.servers.retry")}
-        </Button>
-      )}
+        )}
+        {t("models.servers.refresh")}
+      </Button>
       <Button
         variant="ghost"
         size="icon-sm"
