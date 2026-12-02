@@ -386,3 +386,71 @@ describe("DELETE /api/servers/:id", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("POST /api/servers/:id/refresh", () => {
+  it("re-probes one server and updates the cached flavor", async () => {
+    getDb()
+      .prepare(
+        "INSERT INTO own_servers (id, base_url, api_key, flavor, server_key) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(
+        "srv_refresh00",
+        "http://f.test:8123",
+        null,
+        "openai",
+        "http://f.test:8123",
+      );
+    mockHosts({ omlx: true });
+
+    const res = await app.request("/api/servers/srv_refresh00/refresh", {
+      method: "POST",
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ServerBody;
+    expect(body.id).toBe("srv_refresh00");
+    expect(body.reachable).toBe(true);
+    expect(body.flavor).toBe("omlx");
+    expect(body.models.map((m) => m.id)).toEqual(["Qwen3-ASR", "Qwen3.8-27B"]);
+
+    const row = getDb()
+      .prepare("SELECT flavor FROM own_servers WHERE id = 'srv_refresh00'")
+      .get() as { flavor: string };
+    expect(row.flavor).toBe("omlx");
+  });
+
+  it("answers 404 for an id that does not exist", async () => {
+    mockHosts();
+    const res = await app.request("/api/servers/srv_nope000/refresh", {
+      method: "POST",
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("keeps the server and reports the error when the probe fails", async () => {
+    getDb()
+      .prepare(
+        "INSERT INTO own_servers (id, base_url, api_key, flavor, server_key) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(
+        "srv_refresh01",
+        "http://f.test:8123",
+        null,
+        "omlx",
+        "http://f.test:8123",
+      );
+    mockHosts({ modelsStatus: 500 });
+
+    const res = await app.request("/api/servers/srv_refresh01/refresh", {
+      method: "POST",
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ServerBody;
+    expect(body.reachable).toBe(false);
+    expect(body.error).toBe("unreachable");
+
+    const row = getDb()
+      .prepare("SELECT id FROM own_servers WHERE id = 'srv_refresh01'")
+      .get();
+    expect(row).toBeTruthy();
+  });
+});
