@@ -161,10 +161,9 @@ export function MeetingDetailView({
   const [noteFloor, setNoteFloor] = useState(() => Date.now());
   const [speakersOpen, setSpeakersOpen] = useState(false);
   // The inline speaker editor in the transcript: one popover open at a time,
-  // keyed by the speaker label; clicking another chip replaces it.
-  const [speakerEditor, setSpeakerEditor] = useState<{
-    label: string;
-  } | null>(null);
+  // keyed by the segment (not the label: a label has many segments, and N
+  // open popovers dismiss each other on focus-outside, so none ever showed).
+  const [speakerEditor, setSpeakerEditor] = useState<string | null>(null);
   // The LLM inspector (specs/meeting-enhance-agentic.md 8.5). It stays in
   // memory until this view drops (`key={activeId}`); every entry shows only in
   // advanced mode.
@@ -1366,11 +1365,11 @@ export function MeetingDetailView({
                   row's label column shares one width and stays aligned. */}
                 <div className="grid grid-cols-[minmax(64px,max-content)_minmax(0,1fr)_max-content] gap-x-3 gap-y-3.5">
                   {transcript.map((seg) => {
+                    const segKey =
+                      seg.id ?? `${seg.speaker}-${seg.startMs}-${seg.endMs}`;
                     return (
                       <div
-                        key={
-                          seg.id ?? `${seg.speaker}-${seg.startMs}-${seg.endMs}`
-                        }
+                        key={segKey}
                         className="contents"
                         data-testid="meetings-segment"
                         data-segment-id={seg.id}
@@ -1394,15 +1393,12 @@ export function MeetingDetailView({
                               seg.speakerLabel,
                             )}
                             attendeeNames={attendeeNames}
-                            open={
-                              seg.speakerLabel != null &&
-                              speakerEditor?.label === seg.speakerLabel
-                            }
+                            open={speakerEditor === segKey}
                             onOpenChange={(o) =>
-                              setSpeakerEditor(
-                                o && seg.speakerLabel
-                                  ? { label: seg.speakerLabel }
-                                  : null,
+                              // A close from another chip must not clear the
+                              // editor this click just opened.
+                              setSpeakerEditor((cur) =>
+                                o ? segKey : cur === segKey ? null : cur,
                               )
                             }
                             onSaved={saveSpeaker}
