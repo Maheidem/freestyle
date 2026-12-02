@@ -405,8 +405,14 @@ Traps:
   key". The owner enters the password and clicks "Always Allow".
 - The script takes `/tmp/openstyle-gpu.lock` only around E2E and the worker
   build, and releases it on exit.
-- Node: CI uses `.node-version` (22). The script warns when the local major
-  differs.
+- Node: CI uses `.node-version` (22). The script warns — and continues — when
+  the local major differs, and on a mismatched major the release dies in
+  step 3: the search tests fail with `RangeError: Value is too large to be
+  represented as a JavaScript number` (node:sqlite behavior change on Node 26;
+  local 2026-12-02, fixed by running the release with Node 22 on PATH). A
+  mismatched local Node is fatal, not a warning. Run the release with the
+  pinned major:
+  `PATH="/opt/homebrew/opt/node@22/bin:$PATH" pnpm release:local <version>`
 
 Measured 2026-10-27 (`2.25.0-alpha.2 --dry-run --no-notarize`, branch
 chore/local-release): steps 1-3 and 5 pass in about 9 min with warm caches
