@@ -119,6 +119,14 @@ Repeatable procedures live as skills. Check them before you start a task; do not
 
 pi children start without skills or context files, so every pi brief must name the skill files to read first.
 
+**pi sessions** load `.agents/skills/` (see its `README.md`): pi-only skills are real `pi-*` folders there (start with `pi-ship-flow`; a feature or fix: `pi-feature`; a release: `pi-release`); Claude Code skills are shared with pi by symlink. Helper scripts for every step: `scripts/branch-start.sh`, `scripts/branch-ship.sh`, `scripts/release-local.sh` (selects Node 22 itself), `scripts/release-verify.sh`.
+
+**Long runs go to delegated children** (owner rule, 2026-12-02): tests, E2E, builds, the CI wait of `branch-ship.sh` and release runs start in a background child (pi `delegate`, Claude subagent). The coordinator watches progress and acts on the report; it does not block on a 15-minute command.
+
+## Proof rule for UI changes (owner rule, 2026-12-02)
+
+A change to a UI interaction ships with a Playwright E2E that does the user action on realistic data (for example one speaker with many transcript lines) and checks what the user sees. The test must fail with the fix removed and pass with it, and the PR body records both results. Unit tests of helper functions do not count as proof. A visible UI change also gets a high-fidelity prototype board from a real DOM snapshot before code (`prototype-snapshot` skill) and a real-life QA run in the isolated app with an evidence folder before ship (pi: `pi-feature` sections 1b and 4b). Why: PR #449 (click a "Them N" chip to rename the speaker) shipped in 3.1.0-alpha.6 with helper unit tests only. In the app the click did nothing, because every line of the speaker opened its popover at once and they closed each other.
+
 ## LLM design ethos (owner rule, 2026-10-26)
 
 **Specialization over over-prompting.** The app runs small local models (Gemma 4 E2B by default). A small model does one focused job well and many jobs badly. This rule applies to every LLM feature in the app.

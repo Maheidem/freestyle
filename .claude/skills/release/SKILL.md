@@ -169,6 +169,17 @@ gh workflow run release.yml --repo Maheidem/openstyle -f version=X.Y.Z
 - **gh auth account split.** The active `gh` account must be the personal
   one with push/release rights on `Maheidem/openstyle`, not the work
   account. Check with `gh auth status` if pushes/releases get rejected.
+- **Train failure is not release failure.** A `release.yml` run can conclude
+  "failure" from a cosmetic `actions/setup-node` post-step cache-path warning
+  ("no cache is being saved"), while the release machinery (Craft: branch,
+  version bump, publish issue) completes cleanly. Check the craft sub-action
+  outcomes (`##[end-action id=__getsentry_craft.*;outcome=...]`) before reading
+  train failure as a failed release.
+- **`Build (macOS)` cancelled in a train run makes `CI Status` red** for reasons
+  that are not code (infra-level cancel; repo concurrency does not cancel
+  `release/**` pushes). Do not proceed past a red train without checking why.
+- **`gh run view --log` is noisy** (test stdout, source echo). Filter for
+  `##[error]` and `end-action id=...` lines, or read the jobs API.
 - **CI signing has three paths, in this order: Developer ID, self-signed
   "Openstyle Release", ad-hoc.** The first secret that is set wins (see
   "Release signing (Developer ID)" below). Updates with the same identity keep
@@ -277,13 +288,14 @@ release. PR CI does not change. The Craft train above stays as the fallback.
 
 ```bash
 pnpm release:local <version> --dry-run      # steps 1-5: no push, no tag, no upload
-pnpm release:local <version>                # full release (owner only)
+pnpm release:local <version>                # full release (owner's go-ahead)
 pnpm release:local <version> --publish-only # resume at step 7 after the push of step 6
 ```
 
-The script is `scripts/release-local.sh`. An agent runs only `--dry-run`.
-A real run pushes to main and publishes a release: only the owner or the main
-session starts it.
+The script is `scripts/release-local.sh`. A real run pushes to main and
+publishes a release: the owner, or a coordinator session (main Claude Code or
+main pi session) with the owner's go-ahead for that version in this session,
+starts it. Subagents and pi children run `--dry-run` at most.
 
 What it does, in this order:
 1. Preflight: macOS arm64, clean tree, `main` = `origin/main` (a dry run
@@ -405,14 +417,11 @@ Traps:
   key". The owner enters the password and clicks "Always Allow".
 - The script takes `/tmp/openstyle-gpu.lock` only around E2E and the worker
   build, and releases it on exit.
-- Node: CI uses `.node-version` (22). The script warns — and continues — when
-  the local major differs, and on a mismatched major the release dies in
-  step 3: the search tests fail with `RangeError: Value is too large to be
-  represented as a JavaScript number` (node:sqlite behavior change on Node 26;
-  local 2026-12-02, fixed by running the release with Node 22 on PATH). A
-  mismatched local Node is fatal, not a warning. Run the release with the
-  pinned major:
-  `PATH="/opt/homebrew/opt/node@22/bin:$PATH" pnpm release:local <version>`
+- Node: CI uses `.node-version` (22). On another major the release died in
+  step 3 (search tests: `RangeError: Value is too large to be represented as
+  a JavaScript number`, node:sqlite on Node 26, 2026-12-02). Since then the
+  preflight switches to `/opt/homebrew/opt/node@22/bin` by itself, or stops
+  with `brew install node@22`.
 
 Measured 2026-10-27 (`2.25.0-alpha.2 --dry-run --no-notarize`, branch
 chore/local-release): steps 1-3 and 5 pass in about 9 min with warm caches

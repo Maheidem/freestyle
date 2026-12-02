@@ -39,6 +39,9 @@
     "scripts/mcp-harness/**",
     // Run by hand from .claude/skills/model-catalog/SKILL.md.
     ".claude/skills/model-catalog/scripts/catalog-size.mjs",
+    // pi skills and symlinks to .claude/skills: docs and hand-run scripts,
+    // not code entries.
+    ".agents/skills/**",
     // Meeting transcription v2 proof scripts (specs/meeting-transcription-v2.md
     // phases 0a/0b): run manually against the isolated scratch profile, not
     // imported by any entry.
