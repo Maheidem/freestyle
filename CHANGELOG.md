@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.1.0-alpha.6
+
+### New Features ✨
+
+#### Meetings
+
+- Click the transcript speaker chip to edit the name inline by @Maheidem in [#449](https://github.com/Maheidem/openstyle/pull/449)
+- Import WebM/MKV/FLAC and link a calendar event by @Maheidem in [#446](https://github.com/Maheidem/openstyle/pull/446)
+
+#### Other
+
+- (history) Per-language WPM and words share by @Maheidem in [#444](https://github.com/Maheidem/openstyle/pull/444)
+
+### Documentation 📚
+
+- (skills) Add release-end-to-end release runbook by @Maheidem in [#453](https://github.com/Maheidem/openstyle/pull/453)
+
+### Internal Changes 🔧
+
+- (search-hybrid) Make the BM25 ordering assertion unambiguous by @Maheidem in [#451](https://github.com/Maheidem/openstyle/pull/451)
+- (server) Stop the model-missing test from starting a real MLX worker by @Maheidem in [#447](https://github.com/Maheidem/openstyle/pull/447)
+
 ## 3.1.0-alpha.4
 
 ### New Features ✨
