@@ -48,7 +48,9 @@ function countBy<T>(items: T[], key: (x: T) => string): Map<string, number> {
   return m;
 }
 
-export function formatOutline(data: OutlineData): string {
+type OutlineParts = { head: string[]; rows: string[]; tail: string[] };
+
+function outlineParts(data: OutlineData): OutlineParts {
   const els = data.elements;
   const meetingIds = els.filter((e) =>
     e.testid?.startsWith("meetings-"),
@@ -96,17 +98,52 @@ export function formatOutline(data: OutlineData): string {
     `Tokens: ${data.tokens.join(", ") || "-"}`,
     `Common classes: ${data.classes.slice(0, 15).join(" ") || "-"}`,
   ];
-  const budget = MAX_LINES - head.length - tail.length - 2;
-  const shown =
-    rows.length > budget
-      ? [
-          ...rows.slice(0, Math.max(0, budget)),
-          `… ${rows.length - budget} more elements (narrow with --state or a route)`,
-        ]
-      : rows;
-  return [...head, `Interactive (${els.length}):`, ...shown, ...tail]
+  head.push(`Interactive (${els.length}):`);
+  return { head, rows, tail };
+}
+
+/** `rows` capped at `max` lines, the last one saying how many were cut. */
+function capRows(rows: string[], max: number, more: string): string[] {
+  return rows.length > max
+    ? [
+        ...rows.slice(0, Math.max(0, max)),
+        `… ${rows.length - max} more elements (${more})`,
+      ]
+    : rows;
+}
+
+export function formatOutline(data: OutlineData): string {
+  const { head, rows, tail } = outlineParts(data);
+  const budget = MAX_LINES - head.length - tail.length - 1;
+  return [
+    ...head,
+    ...capRows(rows, budget, "narrow with --state or a route"),
+    ...tail,
+  ]
     .slice(0, MAX_LINES)
     .join("\n");
+}
+
+export const SHORT_ROWS = 60;
+
+/**
+ * The short stdout of `inspect`: header, counts, at most SHORT_ROWS element
+ * rows, then `outline: <path>` (the full outline is in that file).
+ */
+export function formatInspectStdout(
+  data: OutlineData,
+  paths: { outline: string; png: string },
+): string {
+  const { head, rows } = outlineParts(data);
+  return [
+    ...head.slice(0, 1),
+    `counts: ${data.elements.length} interactive, ${data.landmarks.length} landmarks, ${data.tokens.length} tokens, ${data.classes.length} common classes`,
+    ...head.slice(1),
+    ...capRows(rows, SHORT_ROWS, `read ${paths.outline}`),
+    "Landmarks, Tokens and Common classes: read the outline file",
+    `screenshot: ${paths.png}`,
+    `outline: ${paths.outline}`,
+  ].join("\n");
 }
 
 /** Levenshtein distance divided by the longer length (0 = same, 1 = unrelated). */

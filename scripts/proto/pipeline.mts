@@ -32,7 +32,12 @@ import {
 } from "./lib/isolated-app.mjs";
 import { writeOutputs } from "./lib/outputs.mjs";
 import { SERIALIZE } from "./lib/serialize.mjs";
-import { collectOutline, formatOutline } from "./outline.mts";
+import {
+  collectOutline,
+  formatInspectStdout,
+  formatOutline,
+  type OutlineData,
+} from "./outline.mts";
 import {
   type Page,
   resolveOne,
@@ -195,6 +200,7 @@ function stampEntries(spec: Spec, state: string, ids: TargetIds): StampEntry[] {
 }
 type Capture = FrameResult & {
   lost: number[];
+  stamped: Record<string, number>;
   css: string;
   fragment: string;
   files: Record<"current" | "proposed" | "snap" | "diff", string>;
@@ -286,6 +292,7 @@ async function captureState(
     pass: diff.over16 < FIDELITY_LIMIT,
     edits: edits.length,
     lost: [...res.lost, ...res.missing],
+    stamped,
     css: curOut.cssInline,
     fragment: proOut.fragInline,
     files,
@@ -397,6 +404,18 @@ async function run(
       warnings.push(
         `edit lost on re-render: edits[${i}] (${c.state}.${c.theme})`,
       );
+  // `all: true` can hit more than the author meant (same class elsewhere).
+  spec.edits.forEach((e, i) => {
+    const id = e.target.all ? ids.get(targetKey(e.target))?.id : undefined;
+    if (!id) return;
+    const hits = caps
+      .filter((c) => !e.states || e.states.includes(c.state))
+      .map((c) => `${c.stamped[id] ?? 0} in ${c.state}.${c.theme}`);
+    if (hits.length)
+      warnings.push(
+        `edits[${i}] all: true matched ${hits.join(", ")}; check compare.png for extra hits`,
+      );
+  });
   const css = caps[0].css;
   const odd = caps.filter((c) => c.css !== css);
   if (odd.length)
@@ -574,7 +593,7 @@ export async function inspectCommand(args: string[]): Promise<number> {
   if (existsSync(logFile)) rmSync(logFile);
   const log = makeLog(logFile);
   startWatchdog(log);
-  const text = await withApp(
+  const data = await withApp(
     { scenario: o.scenario, settings: o.settings, W: o.W, H: o.H, log },
     async (app) => {
       await reachState(app, {
@@ -589,13 +608,19 @@ export async function inspectCommand(args: string[]): Promise<number> {
         backdrop: BACKDROPS[o.theme],
       });
       await app.dash.screenshot({ path: join(o.out, "inspect.png") });
-      return formatOutline(await app.dash.evaluate(collectOutline, o.state.id));
+      return (await app.dash.evaluate(
+        collectOutline,
+        o.state.id,
+      )) as OutlineData;
     },
   );
-  writeFileSync(join(o.out, "outline.txt"), `${text}\n`);
-  console.log(text);
+  const outline = join(o.out, "outline.txt");
+  writeFileSync(outline, `${formatOutline(data)}\n`);
   console.log(
-    `out: ${relative(REPO, join(o.out, "outline.txt"))}, ${relative(REPO, join(o.out, "inspect.png"))}`,
+    formatInspectStdout(data, {
+      outline: relative(REPO, outline),
+      png: relative(REPO, join(o.out, "inspect.png")),
+    }),
   );
   return 0;
 }

@@ -34,6 +34,26 @@ export type Page = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** `loc.count()`, with a bad CSS selector as a spec error (exit 2). */
+async function countOf(
+  loc: Locator,
+  t: Target,
+  where: string,
+): Promise<number> {
+  try {
+    return await loc.count();
+  } catch (e) {
+    if (t.css !== undefined && /not a valid selector/.test(String(e)))
+      throw new ProtoError(
+        2,
+        where,
+        `invalid css selector '${t.css}'`,
+        "in single-quoted YAML put ONE backslash before [ and ] ('span.text-\\[11px\\]'), or use a testid/role/text target",
+      );
+    throw e;
+  }
+}
+
 /** The visible matches of a target, before nth/all. */
 export function locatorFor(page: Page, t: Target): Locator {
   const base = t.testid
@@ -108,10 +128,10 @@ export async function resolveOne(
   const loc = locatorFor(page, t);
   const need = (t.nth ?? 0) + 1;
   const end = Date.now() + waitMs;
-  let n = await loc.count();
+  let n = await countOf(loc, t, where);
   while (n < need && Date.now() < end) {
     await sleep(200);
-    n = await loc.count();
+    n = await countOf(loc, t, where);
   }
   if (n < need || (t.nth === undefined && n !== 1))
     throw await targetError(page, where, t, n);
@@ -160,7 +180,7 @@ export async function stampTargets(
       }
     }
     const loc = locatorFor(page, e.target);
-    const n = await loc.count();
+    const n = await countOf(loc, e.target, e.where);
     const nth = e.target.nth;
     const missing = nth !== undefined ? n <= nth : n === 0;
     if (missing) {

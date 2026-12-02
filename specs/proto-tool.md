@@ -52,12 +52,15 @@ passes the whole env through job.json). The model never types that wrapper.
 | `pnpm proto scenarios` | lists scenarios: id, one-line description, default route | no |
 | `pnpm proto new <topic> [--scenario s] [--route r]` | writes a commented skeleton `.proto/<topic>/spec.yaml`; refuses if it exists | no |
 | `pnpm proto check <topic>` | validates the spec only; prints `OK` or numbered errors | no |
-| `pnpm proto inspect <topic> [--state id]` or `pnpm proto inspect --scenario s --route r` | prints the outline, writes `out/outline.txt` and `out/inspect.png` (no topic: writes to `.proto/_inspect/out/`) | yes |
+| `pnpm proto inspect <topic> [--state id]` or `pnpm proto inspect --scenario s --route r` | prints a short outline (header, counts, at most 60 element rows, `outline: <path>` last), writes the full `out/outline.txt` and `out/inspect.png` (no topic: writes to `.proto/_inspect/out/`) | yes |
 | `pnpm proto run <topic> [--theme dark\|light] [--state id] [--build]` | full pipeline | yes |
 | `pnpm proto clean [<topic>]` | deletes `.proto/<topic>/out` (or all `out/`) | no |
 
 Exit codes: 0 ok, 2 spec invalid, 3 target not found/ambiguous, 4 fidelity
-gate failed, 5 stale build, 1 anything else.
+gate failed, 5 stale build, 1 anything else. `run`, `inspect` and `check` end
+with a last stdout line `exit=<n>` (the outer process prints it; the re-exec
+under the runner gets `OPENSTYLE_PROTO_CHILD=1` and does not), so the code
+stays visible when the output is cut.
 
 Every error is one line: `ERROR <where>: <what>. Fix: <hint>`. `<where>` for spec
 errors is `spec.yaml:<line> <path>` (use `yaml` `parseDocument` + `LineCounter`
@@ -95,7 +98,7 @@ edits:
     target: { css: "[data-slot=popover-content]" }
     style: { width: 20rem }
   - target: { testid: meetings-speaker-chip-input }
-    after: '<p class="text-xs text-muted-foreground">Renames all 5 lines</p>'
+    after: '<p class="text-xs text-muted-foreground">Speaker name</p>'
 interactions:
   - on: { click: { testid: meetings-speaker-chip, all: true } }
     do: [{ goto: editing }]
@@ -184,7 +187,9 @@ known state; `scenario` is a known id; `size` is `WxH` with 480 ≤ W,H ≤ 3000
    2. resolve every target used by this state's edits and by all interactions
       and actions (Playwright locators), stamp `data-proto`. Missing/ambiguous
       edit target → exit 3 with candidates; a target absent in a state is fine
-      for interactions; ambiguous (no nth/all) is always exit 3;
+      for interactions; ambiguous (no nth/all) is always exit 3; an invalid
+      `css` selector is exit 2 (one-backslash YAML hint). Each `all: true`
+      edit adds a summary warning with its match count per frame;
    3. neutralize hover and focus, add the snap-helper backdrop (as snapshot.mjs);
    4. current shot `frames/<state>.<theme>.current.png`, serialize (`current` fragment);
    5. apply this state's edits to the live DOM (mark each edited/inserted
@@ -257,8 +262,8 @@ The Claude `prototype-snapshot` skill gets one line pointing to `pnpm proto`.
 ## pi skill `pi-proto` (≤ 60 lines)
 
 When to use (any visible UI change, before code; `pi-feature` 1b points
-here); the loop (new → inspect → edit spec → check → run in a delegated child
-with bash timeout 900 s → read summary.txt, then compare.png (no image
+here); the loop (new → inspect → edit spec → check → run it yourself with bash
+timeout 900 s (or delegate it) → read summary.txt, then compare.png (no image
 support: local Qwen vision via raw API, see ~/.pi/agent/AGENTS.md) → open
 review.html in ego-browser → ask the owner with `ask_user`
 approve/change/drop); cheat sheet; exit codes + fixes; rules (fictional data

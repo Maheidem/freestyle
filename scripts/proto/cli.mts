@@ -7,6 +7,7 @@ import {
   readdirSync,
   rmSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,7 +168,11 @@ export function reexecUnderRunner(args: string[]): number | null {
     {
       cwd: REPO,
       stdio: "inherit",
-      env: { ...process.env, OPENSTYLE_TEST_RUNNER: "1" },
+      env: {
+        ...process.env,
+        OPENSTYLE_TEST_RUNNER: "1",
+        OPENSTYLE_PROTO_CHILD: "1",
+      },
     },
   );
   return r.status ?? 1;
@@ -208,6 +213,16 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
+  // run/inspect/check end with `exit=<n>` on stdout, so the code survives
+  // a pipe. Only the outer process prints it (not the re-exec under the
+  // runner); `writeSync` because the exit handler cannot wait for a pipe.
+  if (
+    ["run", "inspect", "check"].includes(process.argv[2] ?? "") &&
+    !process.env.OPENSTYLE_PROTO_CHILD
+  )
+    process.on("exit", (code) => {
+      writeSync(1, `exit=${code}\n`);
+    });
   main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;

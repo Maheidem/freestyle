@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  formatInspectStdout,
   formatOutline,
   normDistance,
   type OutlineElement,
@@ -99,4 +100,24 @@ test("candidate ranking: closest testid first, role breaks ties, top 5", () => {
     el({ role: "button", name: "Save" }),
   ]);
   assert.equal(byName[0].role, "button");
+});
+
+test("inspect stdout is short and ends with the outline path", () => {
+  const els = Array.from({ length: 100 }, (_, i) => el({ name: `B${i}` }));
+  const out = formatInspectStdout(
+    { ...base, elements: els },
+    { outline: ".proto/x/out/outline.txt", png: ".proto/x/out/inspect.png" },
+  );
+  const lines = out.split("\n");
+  assert.ok(lines.length <= 70, `${lines.length} lines`);
+  assert.equal(lines.at(-1), "outline: .proto/x/out/outline.txt");
+  assert.ok(
+    lines.includes(
+      "counts: 100 interactive, 1 landmarks, 1 tokens, 1 common classes",
+    ),
+  );
+  assert.ok(
+    lines.includes("… 40 more elements (read .proto/x/out/outline.txt)"),
+  );
+  assert.ok(!lines.some((l) => l.startsWith("Tokens:")));
 });
