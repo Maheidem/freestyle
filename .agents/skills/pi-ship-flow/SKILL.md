@@ -17,6 +17,10 @@ the branch their brief names; they never push, merge or release.
   a push to main or a force push. The scripts below are the guard; use them.
 - `bash` tool timeouts: E2E and release need `timeout` >= 2400 s; branch-ship
   needs >= its wait (default 60 min → 3700 s). Never background them.
+- Owner rule (2026-12-02): every long run (tests, E2E, builds, branch-ship's
+  CI wait, release dry-run/real run) goes to a background `delegate` child.
+  The coordinator watches it with `delegate_status` and acts on the report.
+  Building a feature: `.agents/skills/pi-feature/SKILL.md`.
 - Owner decisions (version, stale-artifact cleanup, real release go-ahead,
   what to do with uncommitted owner files): use `ask_user`, never guess.
 Every step has a script. Do not do a step by hand when its script exists;
