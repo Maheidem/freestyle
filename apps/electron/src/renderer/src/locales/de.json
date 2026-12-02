@@ -942,6 +942,9 @@
       "loading": "Suchmodell wird geladen…",
       "loadFailed": "Das Suchmodell wurde nicht geladen: {{error}}"
     },
+    "servers": {
+      "refresh": "Aktualisieren"
+    },
     "picker": {
       "backToSimple": "Zurück zur einfachen Ansicht"
     },

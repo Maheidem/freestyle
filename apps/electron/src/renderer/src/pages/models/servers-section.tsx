@@ -69,7 +69,7 @@ function ServerRow({
   onRemove,
 }: {
   server: ServerView;
-  onRefresh: () => Promise<unknown> | void;
+  onRefresh: () => Promise<unknown>;
   onRemove: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();

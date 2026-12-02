@@ -54,3 +54,18 @@ Known gaps: the screenshots are a model look (Playwright + eyeball via the read 
 - Owner approval of the prototype board (review.html at .proto/server-refresh/out/review.html) — not recorded
 - Owner-visible text in 7 non-English locales
 - biome check blocking on an environment crash
+
+## Review round (reviewer fixes)
+
+- `servers-section.tsx`: `onRefresh: () => Promise<unknown> | void` → `Promise<unknown>` (fixes the `noConfusingVoidType` biome warning).
+- `query.ts`: stale comment said `refetch` is the Retry — wrong: `servers.refetch` re-probes everything and is used by the onboarding duplicate path; the row Refresh button uses `refresh`. Comment updated to match.
+- `use-servers.ts`: `UseServers.refetch` is **not** unused — `use-remote-source.ts` (onboarding, duplicate path) consumes it, so I kept it rather than deleting (minimal change). No code change.
+- Locales: added `models.servers.refresh` to de/es/fr/it/ja/pt (Aktualisieren / Actualizar / Actualiser / Aggiorna / 更新 / Atualizar). No placeholders. The surrounding `servers` section remains untranslated (falls back to English), as before.
+
+Checks:
+- `biome check .` — no warnings in touched files (16 pre-existing warnings elsewhere, unchanged)
+- `pnpm --filter @openstyle/electron typecheck` — pass
+- `pnpm --filter @openstyle/electron test` — 70 files, 1015 passed
+- `pnpm --filter @openstyle/server test tests/servers-route.test.ts` — 23 passed
+- `pnpm run knip` — clean (6 configuration hints, unchanged)
+- E2E `tests/server-refresh.test.ts` after rebuild — 1 passed (364ms)
