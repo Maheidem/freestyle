@@ -1473,6 +1473,10 @@
     "summaryPartial": "Questo riepilogo è incompleto: il modello ha raggiunto il limite di output e gli ultimi elementi possono mancare. Rigenera il riepilogo per riprovare.",
     "close": "Chiudi",
     "speakerUnidentified": "Non identificato",
+    "speakerEditChip": "Modifica il relatore {{name}}",
+    "speakerEditTitle": "{{name}} — {{count}} segmenti",
+    "speakerEditMergedNote": "Unito a {{name}} — le modifiche si applicano a {{label}}",
+    "speakerEditSaveFailed": "Salvataggio non riuscito — riprova.",
     "contextPlaceholder": "Aggiungi contesto per questa riunione…",
     "calendar": {
       "linked": "Evento del calendario",

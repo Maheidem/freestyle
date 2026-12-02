@@ -1474,6 +1474,10 @@
     "summaryPartial": "Diese Zusammenfassung ist unvollständig: Das Modell hat sein Ausgabelimit erreicht, die letzten Punkte können fehlen. Erneut zusammenfassen, um es noch einmal zu versuchen.",
     "close": "Schließen",
     "speakerUnidentified": "Nicht identifiziert",
+    "speakerEditChip": "Sprecher {{name}} bearbeiten",
+    "speakerEditTitle": "{{name}} — {{count}} Segmente",
+    "speakerEditMergedNote": "Zusammengeführt mit {{name}} — Änderungen gelten für {{label}}",
+    "speakerEditSaveFailed": "Speichern fehlgeschlagen — erneut versuchen.",
     "contextPlaceholder": "Kontext für dieses Meeting hinzufügen…",
     "calendar": {
       "linked": "Kalendertermin",
