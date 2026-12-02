@@ -375,11 +375,15 @@ describe.skipIf(!VEC_PATH)("BM25 channel and hybrid retrieve, ON mode", () => {
 
   it("orders by BM25: the chunk with more matches comes first", () => {
     const db = getDb();
+    // Only the two matched chunks need a meeting_chunks row; the other FTS
+    // rows just widen the corpus so the IDF of "quokka" is positive.
     ftsUpsertChunks(db, [
-      { id: 910001, text: "quokka", title: "" },
-      { id: 910002, text: "quokka quokka quokka and one more word", title: "" },
+      { id: 910001, text: "quokka apple banana cherry", title: "" },
+      { id: 910002, text: "quokka quokka quokka apple", title: "" },
+      { id: 910003, text: "orange mango papaya kumquat", title: "" },
+      { id: 910004, text: "duchess lotus pearl ruby", title: "" },
+      { id: 910005, text: "aspen birch cedar palm oak", title: "" },
     ]);
-    // These ids have no meeting_chunks rows, so the join hides them. Add them.
     db.prepare(
       "INSERT INTO meetings (id, title, status, started_at) VALUES ('mb', 'B', 'transcribed', 1)",
     ).run();
@@ -394,7 +398,7 @@ describe.skipIf(!VEC_PATH)("BM25 channel and hybrid retrieve, ON mode", () => {
     expect(new Set(ids)).toEqual(new Set([910001, 910002]));
     expect(ids[0]).toBe(910002);
     db.prepare("DELETE FROM meetings WHERE id = 'mb'").run();
-    ftsDeleteChunks(db, [910001, 910002]);
+    ftsDeleteChunks(db, [910001, 910002, 910003, 910004, 910005]);
   });
 
   it("rebuilds the missing rows of a meeting, and again does nothing", async () => {
