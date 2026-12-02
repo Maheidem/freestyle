@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.1.0-alpha.7
+
+### New Features ✨
+
+- (proto) Pnpm proto — spec-driven high-fidelity prototypes by @Maheidem in [#456](https://github.com/Maheidem/openstyle/pull/456)
+
+### Bug Fixes 🐛
+
+- (meetings) One speaker chip opens one name popover by @Maheidem in [#457](https://github.com/Maheidem/openstyle/pull/457)
+
+### Documentation 📚
+
+- (skills) Tune the pi release runbook by @Maheidem in [#454](https://github.com/Maheidem/openstyle/pull/454)
+
+### Internal Changes 🔧
+
+- (pi) Pi-only skills and one helper script per ship step by @Maheidem in [#455](https://github.com/Maheidem/openstyle/pull/455)
+
 ## 3.1.0-alpha.6
 
 ### New Features ✨
