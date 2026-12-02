@@ -33,24 +33,18 @@ chip on a speaker with 3 segments would have caught it.
 
 The owner approves the look and the click flow **before** code. Owner rule
 (2026-11-11): a hi-fi board comes from a real DOM snapshot of the running
-app, never drawn by hand. Mechanics: `.claude/skills/prototype-snapshot/SKILL.md`
-(read `live-testing` first). A child runs:
+app, never drawn by hand. Build it with `pnpm proto`: follow
+`.agents/skills/pi-proto/SKILL.md` (YAML spec, real isolated app, current vs
+proposed, click-through `review.html`; `run` goes to a child, bash timeout 900 s).
 
-```bash
-scripts/test-runner/run.sh "$PWD" -- node scripts/prototype-snapshot/snapshot.mjs \
-  --out "$HOME/Library/Application Support/Openstyle-eval/proto/<topic>" --name <screen> \
-  [--route /meetings] [--click "button:<name>"] [--theme light]
-```
-
-- Pass: last line `DIFF ... over16` below 0.05 %. Look at `<screen>.diff.png`.
-- Fix board: edit only the changed element in `<screen>.html` (a copy named
-  `<screen>.proposed.html`); a click-through board wires only the part under
-  test (skill section 6). Snapshot both themes when colors change.
+- Pass: `out/summary.txt` says `OK` (fidelity gate `over16` below 0.05 %).
+- Mock only the changed elements; the click-through wires only the part under
+  test. Use `themes: [dark, light]` when colors change.
 - pi has no claude.ai Design canvas (`Artifact` is a Claude Code tool). Show
-  the owner the local boards instead: open the `.html` files with ego-browser
-  (`/Users/maheidem/.agents/skills/ego-browser/SKILL.md`), screenshot current
-  vs proposed side by side, and ask with `ask_user` (approve / change / drop).
-  A board for the shared canvas: ask the main Claude Code session to publish it.
+  the owner the local `review.html` with ego-browser
+  (`/Users/maheidem/.agents/skills/ego-browser/SKILL.md`) and ask with
+  `ask_user` (approve / change / drop). A board for the shared canvas: ask the
+  main Claude Code session to publish it (`.claude/skills/prototype-snapshot/SKILL.md`).
 - The approved board is the acceptance for step 4's UI checks. Record its path
   in the PR body.
 

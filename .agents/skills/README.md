@@ -10,3 +10,4 @@ pi loads skills from this folder; Claude Code loads only `.claude/skills/`.
 - Other real folders (`hono`, `shadcn`, ...) are vendored third-party skills.
 
 Start with `pi-ship-flow`: the map from session start to a verified release.
+Prototype of a visible UI change (mock, board, hi-fi): `pi-proto` (`pnpm proto`).

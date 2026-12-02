@@ -7,6 +7,8 @@ description: Make high-fidelity prototype boards from a real DOM snapshot of the
 
 Owner rule (2026-11-11): a high-fidelity board comes from a real DOM snapshot of the running app. Do not draw the app by hand. Hand-built boards "SI A..E" had the Summary and Transcript tabs in the wrong order and wrong folders. The owner rejected them.
 
+For spec-driven boards with current vs proposed and a click-through review page, use `pnpm proto` (`.agents/skills/pi-proto/SKILL.md`).
+
 Read `.claude/skills/live-testing/SKILL.md` first. Its isolation rules apply here.
 
 ## Run
