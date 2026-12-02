@@ -1,7 +1,9 @@
 ---
 # Example: rename a speaker from the transcript chip.
-# On main one chip click may open several popovers, so step and edit
-# targets that can match many elements pin nth: 0.
+# On this base a chip click opens no editor (every Them 1 popover opens and
+# they close each other, the PR #449 bug), so the editing state is a mock:
+# a name box inserted after the first Them 1 chip. Its targets exist only
+# inside the inserted HTML; the run stamps them after the edits.
 topic: speaker-chip-rename
 title: Rename a speaker from the transcript chip
 scenario: meeting-speakers
@@ -9,32 +11,44 @@ themes: [dark, light]
 acceptance:
   - Clicking any Them 1 chip opens one name box
   - The box says how many lines the new name applies to
-  - Save renames the chips; Escape closes the box
+  - Rename renames the Them 1 chips; Escape or Cancel closes the box
 states:
   - id: transcript
   - id: editing
-    steps:
-      - click: {testid: meetings-speaker-chip, nth: 0}
-      - fill:
-          target: {testid: meetings-speaker-chip-input, nth: 0}
-          value: Priya Raman
 edits:
   - states: [editing]
-    target: {testid: meetings-speaker-chip-input, nth: 0}
+    target: {testid: meetings-speaker-chip, nth: 0}
     after: >-
-      <p class="text-muted-foreground m-0 text-[11px]">Renames all 6 lines
-      of Them 1</p>
-  - states: [editing]
-    target: {testid: meetings-speaker-chip-save, nth: 0}
-    text: Rename
+      <div data-testid="proto-name-box" class="border-border bg-popover
+      text-popover-foreground absolute z-50 mt-2 flex w-72 flex-col gap-2.5
+      rounded-lg border p-2.5 text-left text-sm shadow-(--shadow-card)">
+      <div class="flex flex-col gap-0.5"><p class="text-foreground m-0
+      text-[12.5px] font-medium">Them 1</p><p class="text-muted-foreground
+      m-0 text-[11px]">Renames all 6 lines of Them 1</p></div>
+      <input data-testid="proto-name-input" value="Priya Raman"
+      class="border-input h-8 w-full min-w-0 rounded-lg border
+      bg-transparent px-2.5 py-1 text-[12.5px] outline-none
+      dark:bg-input/30">
+      <div class="flex items-center justify-end gap-2">
+      <button type="button" data-testid="proto-name-cancel"
+      class="border-border bg-background inline-flex h-8 items-center
+      justify-center rounded-full border px-2.5 text-[0.8rem] font-medium
+      dark:border-input dark:bg-input/30">Cancel</button>
+      <button type="button" data-testid="proto-name-save"
+      class="bg-foreground text-background inline-flex h-8 items-center
+      justify-center rounded-full border border-transparent px-2.5
+      text-[0.8rem] font-medium">Rename</button>
+      </div></div>
 interactions:
   - on: {click: {testid: meetings-speaker-chip, all: true}}
     do: [{goto: editing}]
-  - on: {click: {testid: meetings-speaker-chip-save, nth: 0}}
+  - on: {click: {testid: proto-name-save}}
     do:
       - setText:
-          target: {testid: meetings-speaker-chip, all: true}
-          from: {testid: meetings-speaker-chip-input, nth: 0}
+          target: {role: button, name: Edit speaker Them 1, all: true}
+          from: {testid: proto-name-input}
       - goto: transcript
+  - on: {click: {testid: proto-name-cancel}}
+    do: [{goto: transcript}]
   - on: {key: Escape}
     do: [{goto: transcript}]

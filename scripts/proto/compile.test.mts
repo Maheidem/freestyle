@@ -46,9 +46,12 @@ test("ids: edits first, then triggers, actions and from, deduplicated", () => {
   assert.deepEqual(
     [...ids.values()].map((v) => `${v.id} ${describeTarget(v.target)}`),
     [
-      "t0 testid=meetings-speaker-chip-input nth=0",
-      "t1 testid=meetings-speaker-chip-save nth=0",
-      "t2 testid=meetings-speaker-chip all",
+      "t0 testid=meetings-speaker-chip nth=0",
+      "t1 testid=meetings-speaker-chip all",
+      "t2 testid=proto-name-save",
+      't3 role=button name="Edit speaker Them 1" all',
+      "t4 testid=proto-name-input",
+      "t5 testid=proto-name-cancel",
     ],
   );
 });
@@ -62,15 +65,19 @@ test("compiles the example to the expected config", () => {
     initial: "transcript",
     bindings: [
       {
-        on: { type: "click", sel: s(2) },
+        on: { type: "click", sel: s(1) },
         do: [{ op: "goto", state: "editing" }],
       },
       {
-        on: { type: "click", sel: s(1) },
+        on: { type: "click", sel: s(2) },
         do: [
-          { op: "setText", sel: s(2), fromSel: s(0) },
+          { op: "setText", sel: s(3), fromSel: s(4) },
           { op: "goto", state: "transcript" },
         ],
+      },
+      {
+        on: { type: "click", sel: s(5) },
+        do: [{ op: "goto", state: "transcript" }],
       },
       {
         on: { type: "key", key: "Escape" },
@@ -78,9 +85,16 @@ test("compiles the example to the expected config", () => {
       },
     ],
     targets: {
-      [targetKey({ testid: "meetings-speaker-chip-input", nth: 0 })]: s(0),
-      [targetKey({ testid: "meetings-speaker-chip-save", nth: 0 })]: s(1),
-      [targetKey({ testid: "meetings-speaker-chip", all: true })]: s(2),
+      [targetKey({ testid: "meetings-speaker-chip", nth: 0 })]: s(0),
+      [targetKey({ testid: "meetings-speaker-chip", all: true })]: s(1),
+      [targetKey({ testid: "proto-name-save" })]: s(2),
+      [targetKey({
+        role: "button",
+        name: "Edit speaker Them 1",
+        all: true,
+      })]: s(3),
+      [targetKey({ testid: "proto-name-input" })]: s(4),
+      [targetKey({ testid: "proto-name-cancel" })]: s(5),
     },
   });
 });

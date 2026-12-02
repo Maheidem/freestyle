@@ -188,7 +188,9 @@ known state; `scenario` is a known id; `size` is `WxH` with 480 ≤ W,H ≤ 3000
    3. neutralize hover and focus, add the snap-helper backdrop (as snapshot.mjs);
    4. current shot `frames/<state>.<theme>.current.png`, serialize (`current` fragment);
    5. apply this state's edits to the live DOM (mark each edited/inserted
-      node with `data-proto-edit="<i>"`), wait 2 animation frames, verify
+      node with `data-proto-edit="<i>"`), wait 2 animation frames, re-stamp
+      the interaction targets (an id already in the page keeps its element;
+      targets that exist only inside inserted HTML get their id now), verify
       each edit is still present (else warning `edit lost on re-render:
       edits[i]` and exit 4 is NOT used — it is a summary warning), proposed shot
       `frames/<state>.<theme>.proposed.png`, serialize (`proposed` fragment);
