@@ -23,6 +23,8 @@
     "chat-eval": "node --import ./scripts/meeting-v2/ts-register.mjs --import ./scripts/meeting-v2/ts-transform.mjs scripts/chat-eval/run.mts",
     "chat-eval:test": "node --import ./scripts/meeting-v2/ts-register.mjs --import ./scripts/meeting-v2/ts-transform.mjs --test scripts/chat-eval/corpus.test.mts scripts/chat-eval/harness.test.mts scripts/chat-eval/p1.test.mts scripts/chat-eval/dig.test.mts",
     "lab": "node --import ./scripts/meeting-v2/ts-register.mjs scripts/meeting-v2/eval/lab/lab.mts",
+    "proto": "node --import ./scripts/meeting-v2/ts-register.mjs scripts/proto/cli.mts",
+    "proto:test": "node --import ./scripts/meeting-v2/ts-register.mjs --test scripts/proto/*.test.mts",
     "meeting:silver:witness": "python3 -I scripts/meeting-v2/eval/silver/witness/witness.py",
     "meeting:silver:parakeet": "python3 -I scripts/meeting-v2/eval/silver/witness/parakeet.py",
     "meeting:silver:align": "python3 -I scripts/meeting-v2/eval/silver/align/align_ext.py",
@@ -45,7 +47,9 @@
     "is-ci": "^4.1.0",
     "knip": "^6.23.0",
     "nano-staged": "^1.0.2",
-    "turbo": "^2.9.14"
+    "turbo": "^2.9.14",
+    "yaml": "^2.9.0",
+    "zod": "catalog:"
   },
   "nano-staged": {
     "*.{ts,tsx,js,json}": "biome check --write --no-errors-on-unmatched"
