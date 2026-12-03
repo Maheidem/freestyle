@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0-alpha.8
+
+### New Features ✨
+
+- (models) Refresh button on configured servers by @Maheidem in [#458](https://github.com/Maheidem/openstyle/pull/458)
+
+### Bug Fixes 🐛
+
+- (meetings) Speaker name box opens empty with invite and given names by @Maheidem in [#459](https://github.com/Maheidem/openstyle/pull/459)
+
 ## 3.1.0-alpha.7
 
 ### New Features ✨
