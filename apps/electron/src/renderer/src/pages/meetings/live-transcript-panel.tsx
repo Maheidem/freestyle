@@ -33,8 +33,12 @@ export function useLiveTranscript(meetingId: string | null) {
 /** The text for the reason that the live transcript is not available. */
 function unavailableKey(reason: string | undefined): string {
   switch (reason) {
-    case "provider_not_local":
-      return "meetings.liveChat.unavailableProvider";
+    case "no_api_key":
+      return "meetings.liveChat.unavailableNoKey";
+    case "no_model":
+      return "meetings.liveChat.unavailableNoModel";
+    case "no_provider":
+      return "meetings.liveChat.unavailableNoProvider";
     case "model_missing":
       return "meetings.liveChat.unavailableModel";
     case "worker_missing":

@@ -1545,8 +1545,13 @@
       "transcriptTitle": "Trascrizione dal vivo",
       "experimental": "Sperimentale",
       "warming": "Caricamento del modello di trascrizione...",
-      "unavailable": "La trascrizione dal vivo non è disponibile. Serve un modello di trascrizione locale scaricato.",
-      "unavailableProvider": "La trascrizione dal vivo richiede un modello di trascrizione MLX locale. Impostane uno per le riunioni o per la dettatura in Impostazioni > Modelli.",
+      "unavailable": "La trascrizione dal vivo non è disponibile.",
+
+      "unavailableNoKey": "Aggiungi la chiave API del modello di trascrizione scelto in Impostazioni > Modelli.",
+
+      "unavailableNoModel": "Scegli un modello di trascrizione per le riunioni o per la dettatura in Impostazioni > Modelli.",
+
+      "unavailableNoProvider": "Il modello di trascrizione scelto non è raggiungibile. Controlla Impostazioni > Modelli.",
       "unavailableModel": "Il modello di trascrizione non è ancora scaricato. Scaricalo nella pagina Modelli.",
       "unavailableWorker": "Il motore di trascrizione locale non è ancora pronto.",
       "openLiveView": "Apri la vista dal vivo",

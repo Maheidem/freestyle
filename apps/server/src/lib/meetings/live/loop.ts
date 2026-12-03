@@ -32,7 +32,7 @@ import { MLX_ASR_PROVIDER_ID } from "../../mlx-asr/constants.js";
 import { resolveMlxLanguage } from "../../mlx-asr/language.js";
 import { getMlxModelStatus } from "../../mlx-asr/models.js";
 import { canRunMlxAsr, transcribeWithMlxAsr } from "../../mlx-asr/server.js";
-import { getDefaultModels } from "../../providers.js";
+import { getProvider } from "../../streaming/registry.js";
 import { stripProviderPrefix } from "../../streaming/types.js";
 import { pickDeclaredLanguage, readMeetingLanguage } from "../language.js";
 import { isHallucination } from "../merge.js";
@@ -85,7 +85,10 @@ const SOURCES: readonly LiveSource[] = ["mic", "system"];
 
 /** What the live loop knows about the model and the language. */
 export interface LiveModel {
+  providerId: string;
   modelId: string;
+  /** The API key of the provider (empty for local providers). */
+  apiKey?: string;
   /** ISO code of the locked language. Undefined: not locked yet. */
   language?: string;
   /** The languages of the setting. Empty means auto. */
@@ -100,7 +103,9 @@ export interface LiveDeps {
     meetingId: string,
   ) => Promise<LiveModel | { unavailable: string }>;
   transcribe: (opts: {
+    providerId: string;
     modelId: string;
+    apiKey?: string;
     /** ISO code, or undefined for auto. */
     language?: string;
     pcm: Uint8Array;
@@ -121,33 +126,13 @@ export interface LiveDeps {
   detectLanguage: (opts: {
     text: string;
     declared: string[];
+    providerId: string;
     modelId: string;
   }) => Promise<string | null>;
   /** Save the locked language of a meeting (like the full pass does). */
   persistLanguage: (meetingId: string, language: string) => void;
   isDictationActive: () => boolean;
   tickMs: number;
-}
-
-/**
- * Choose the ASR model of the live loop. The meeting model wins when it is
- * local MLX: the single ASR worker then holds one model for the live loop and
- * the final pass. A meeting model that is not local MLX (Whisper, an own
- * server, a cloud model) never loads the MLX worker. So the live loop can use
- * the dictation model when that one is local MLX, and no model reloads.
- * Else the reason is `provider_not_local`.
- */
-export function pickLiveAsrModel(
-  meeting: { provider: string; modelId: string } | null,
-  dictation: { provider: string; model_id: string } | null,
-): { modelId: string } | { unavailable: string } {
-  if (meeting?.provider === MLX_ASR_PROVIDER_ID) {
-    return { modelId: meeting.modelId };
-  }
-  if (dictation?.provider === MLX_ASR_PROVIDER_ID) {
-    return { modelId: dictation.model_id };
-  }
-  return { unavailable: "provider_not_local" };
 }
 
 /**
@@ -195,53 +180,84 @@ async function speechSpansOfWindow(
 export const defaultLiveDeps: LiveDeps = {
   isEnabled: () => readSetting(SETTINGS_KEYS.liveChatEnabled) === "true",
   resolveModel: async (meetingId) => {
-    // The live loop uses the model of the meeting setting when it is local
-    // MLX. Else it uses the dictation model when that one is local MLX
-    // (see `pickLiveAsrModel`).
+    // The live loop uses the same model as the final pass: the meeting
+    // setting when it is set, else the dictation voice model (see
+    // `createDefaultTranscriberDeps`). Any provider works.
     const deps = await createDefaultTranscriberDeps();
-    const dictation = getDefaultModels().voice;
-    let meeting: { provider: string; modelId: string } | null = null;
-    let configError: string | null = null;
+    let config;
     try {
-      const config = deps.resolveConfig();
-      meeting = { provider: config.providerId, modelId: config.modelId };
+      config = deps.resolveConfig();
     } catch (err) {
-      configError = errorMessage(err);
+      const message = errorMessage(err);
+      log.info(`Live model: ${message}`);
+      if (/No API key/i.test(message)) return { unavailable: "no_api_key" };
+      return { unavailable: "no_model" };
     }
-    const picked = pickLiveAsrModel(meeting, dictation);
-    if ("unavailable" in picked) {
-      if (configError) log.info(`Live model: ${configError}`);
-      return picked;
-    }
-    const modelId = stripProviderPrefix(picked.modelId);
-    if (!canRunMlxAsr()) return { unavailable: "worker_missing" };
-    if (getMlxModelStatus(modelId)?.status !== "ready") {
-      return { unavailable: "model_missing" };
+    const provider = getProvider(config.providerId);
+    if (!provider) return { unavailable: "no_provider" };
+    const modelId = stripProviderPrefix(config.modelId);
+    if (config.providerId === MLX_ASR_PROVIDER_ID) {
+      // The single MLX worker: keep the dictation model or a second model
+      // out of the way, as the final pass does.
+      if (!canRunMlxAsr()) return { unavailable: "worker_missing" };
+      if (getMlxModelStatus(modelId)?.status !== "ready") {
+        return { unavailable: "model_missing" };
+      }
     }
     const declared = getLanguagesSetting();
     const language = knownLanguage(readMeetingLanguage(meetingId), declared);
-    return { modelId, declared, ...(language ? { language } : {}) };
-  },
-  transcribe: async ({ modelId, language, pcm }) => {
-    const { text } = await transcribeWithMlxAsr({
+    return {
+      providerId: config.providerId,
       modelId,
-      audio: pcm,
-      pcmSampleRate: LIVE_SAMPLE_RATE,
-      language: resolveMlxLanguage(modelId, language),
-      deferUnload: true,
+      ...(config.apiKey ? { apiKey: config.apiKey } : {}),
+      declared,
+      ...(language ? { language } : {}),
+    };
+  },
+  transcribe: async ({ providerId, modelId, apiKey, language, pcm }) => {
+    // local MLX: the direct worker call keeps the worker loaded across ticks.
+    if (providerId === MLX_ASR_PROVIDER_ID) {
+      const { text } = await transcribeWithMlxAsr({
+        modelId,
+        audio: pcm,
+        pcmSampleRate: LIVE_SAMPLE_RATE,
+        language: resolveMlxLanguage(modelId, language),
+        deferUnload: true,
+      });
+      return collapseAsrLineBreaks(text).trim();
+    }
+    const provider = getProvider(providerId);
+    if (!provider) return "";
+    const data = Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+    const audio = Buffer.concat([
+      wavHeader(
+        { sampleRate: LIVE_SAMPLE_RATE, channels: 1, bitsPerSample: 16 },
+        data.length,
+      ),
+      data,
+    ]);
+    const result = await provider.transcribe({
+      audio,
+      model: modelId,
+      ...(apiKey ? { apiKey } : {}),
+      ...(language ? { language } : {}),
     });
-    return collapseAsrLineBreaks(text).trim();
+    return collapseAsrLineBreaks(result.text).trim();
   },
   detectSpeech: speechSpansOfWindow,
-  detectLanguage: async ({ text, declared, modelId }) => {
+  detectLanguage: async ({ text, declared, providerId, modelId }) => {
     const { detectAll } = await import("tinyld");
     // Declared languages: the same choice as the full pass
     // (`pickDeclaredLanguage`, meetings/language.ts).
     if (declared.length > 0)
       return pickDeclaredLanguage(text, declared, detectAll);
-    // Auto: the best candidate that the model can be told about.
+    // Auto: the best candidate that the model can be told about. A local MLX
+    // model gets the same filter as the final pass; other providers take any
+    // ISO code.
     const hit = detectAll(text).find(
-      (c) => resolveMlxLanguage(modelId, c.lang) !== undefined,
+      (c) =>
+        providerId !== MLX_ASR_PROVIDER_ID ||
+        resolveMlxLanguage(modelId, c.lang) !== undefined,
     );
     return hit?.lang ?? null;
   },
@@ -337,7 +353,9 @@ async function readText(
   seg: Pick<Segment, "startMs" | "endMs">,
 ): Promise<string> {
   const text = await state.deps.transcribe({
+    providerId: state.model.providerId,
     modelId: state.model.modelId,
+    ...(state.model.apiKey ? { apiKey: state.model.apiKey } : {}),
     language: state.language,
     pcm: slicePcm(pcm, fromMs, seg),
   });
@@ -448,6 +466,7 @@ async function lockLanguage(state: LoopState): Promise<void> {
     .detectLanguage({
       text,
       declared: state.model.declared,
+      providerId: state.model.providerId,
       modelId: state.model.modelId,
     })
     .catch(() => null);

@@ -1546,8 +1546,13 @@
       "transcriptTitle": "Transcripción en vivo",
       "experimental": "Experimental",
       "warming": "Cargando el modelo de transcripción...",
-      "unavailable": "La transcripción en vivo no está disponible. Necesita un modelo local de transcripción descargado.",
-      "unavailableProvider": "La transcripción en vivo necesita un modelo local de transcripción MLX. Define uno para reuniones o para dictado en Ajustes > Modelos.",
+      "unavailable": "La transcripción en vivo no está disponible.",
+
+      "unavailableNoKey": "Añade la clave API del modelo de transcripción elegido en Ajustes > Modelos.",
+
+      "unavailableNoModel": "Elige un modelo de transcripción para reuniones o para dictado en Ajustes > Modelos.",
+
+      "unavailableNoProvider": "El modelo de transcripción elegido no se puede alcanzar. Revisa Ajustes > Modelos.",
       "unavailableModel": "El modelo de transcripción aún no está descargado. Descárgalo en la página Modelos.",
       "unavailableWorker": "El motor local de transcripción aún no está listo.",
       "openLiveView": "Abrir vista en vivo",
