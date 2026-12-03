@@ -87,8 +87,8 @@ const SOURCES: readonly LiveSource[] = ["mic", "system"];
 export interface LiveModel {
   providerId: string;
   modelId: string;
-  /** The API key of the provider (empty for local providers). */
-  apiKey?: string;
+  /** The API key of the provider ("local" for on-device engines). */
+  apiKey: string;
   /** ISO code of the locked language. Undefined: not locked yet. */
   language?: string;
   /** The languages of the setting. Empty means auto. */
@@ -105,7 +105,7 @@ export interface LiveDeps {
   transcribe: (opts: {
     providerId: string;
     modelId: string;
-    apiKey?: string;
+    apiKey: string;
     /** ISO code, or undefined for auto. */
     language?: string;
     pcm: Uint8Array;
@@ -209,7 +209,7 @@ export const defaultLiveDeps: LiveDeps = {
     return {
       providerId: config.providerId,
       modelId,
-      ...(config.apiKey ? { apiKey: config.apiKey } : {}),
+      apiKey: config.apiKey,
       declared,
       ...(language ? { language } : {}),
     };
@@ -239,7 +239,7 @@ export const defaultLiveDeps: LiveDeps = {
     const result = await provider.transcribe({
       audio,
       model: modelId,
-      ...(apiKey ? { apiKey } : {}),
+      apiKey,
       ...(language ? { language } : {}),
     });
     return collapseAsrLineBreaks(result.text).trim();
@@ -355,7 +355,7 @@ async function readText(
   const text = await state.deps.transcribe({
     providerId: state.model.providerId,
     modelId: state.model.modelId,
-    ...(state.model.apiKey ? { apiKey: state.model.apiKey } : {}),
+    apiKey: state.model.apiKey,
     language: state.language,
     pcm: slicePcm(pcm, fromMs, seg),
   });

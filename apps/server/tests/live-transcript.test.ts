@@ -217,6 +217,7 @@ describe("live language lock", () => {
   it("locks the language after the first speech and reads the early lines again", async () => {
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: [],
     });
@@ -253,6 +254,7 @@ describe("live language lock", () => {
     growingWav(join(dir, SYSTEM_WAV), silence(12_300));
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: [],
     });
@@ -271,6 +273,7 @@ describe("live language lock", () => {
   it("uses the known language from the first read and does not detect", async () => {
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: ["en"],
       language: "en",
@@ -284,6 +287,7 @@ describe("live language lock", () => {
   it("saves the locked language when the setting lists more than one", async () => {
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: ["en", "pt"],
     });
@@ -299,6 +303,7 @@ describe("live language lock", () => {
   it("falls back to the first declared language when the text does not decide", async () => {
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: ["en", "pt"],
     });
@@ -312,6 +317,7 @@ describe("live language lock", () => {
   it("waits for more speech when auto language is not decided", async () => {
     const d = deps({
       providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: [],
     });
@@ -332,6 +338,7 @@ describe("live loop", () => {
   const languages: (string | undefined)[] = [];
   let model: Awaited<ReturnType<LiveDeps["resolveModel"]>> = {
     providerId: "local-mlx",
+    apiKey: "local",
     modelId: "qwen3-test",
     declared: [],
   };
@@ -363,7 +370,12 @@ describe("live loop", () => {
     languages.length = 0;
     dictation = false;
     enabled = true;
-    model = { providerId: "local-mlx", modelId: "qwen3-test", declared: [] };
+    model = {
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: [],
+    };
   });
   afterEach(async () => {
     await stopLive("m-loop");
