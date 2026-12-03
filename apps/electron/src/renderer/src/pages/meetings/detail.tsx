@@ -1393,6 +1393,7 @@ export function MeetingDetailView({
                               seg.speakerLabel,
                             )}
                             attendeeNames={attendeeNames}
+                            filledNames={confirmedNames}
                             open={speakerEditor === segKey}
                             onOpenChange={(o) =>
                               // A close from another chip must not clear the

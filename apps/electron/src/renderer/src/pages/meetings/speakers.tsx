@@ -399,14 +399,36 @@ export function SpeakersDialog({
 // read-while-naming affordance, so it never auto-saves.
 // ---------------------------------------------------------------------------
 
-/** The value a freshly opened editor shows: the confirmed name, else the
- * suggestion, else "" — same idiom as SpeakerRowEditor. */
-export function initialSpeakerName(row: SpeakerRow | undefined): string {
+/** The name a freshly opened editor surfaces as the input placeholder and
+ * the FIRST dropdown option: the confirmed name, else the AI suggestion,
+ * else "" (the caller falls back to the pick-hint placeholder and skips
+ * the first option). The input itself is never pre-filled. */
+export function existingSpeakerName(row: SpeakerRow | undefined): string {
   return row?.displayName ?? row?.suggestedName ?? "";
 }
 
-/** Body of the PATCH: a blank name clears the confirmation (null), an
- * explicit name confirms it. Same idiom as SpeakerRowEditor. */
+/** Names offered by the dropdown: the existing name first, then the invitee
+ * names and the confirmed names of the speakers in this meeting,
+ * deduplicated case-insensitively, first spellings kept, invitee order
+ * preserved. */
+export function mergeNameOptions(...groups: string[][]): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const group of groups) {
+    for (const name of group) {
+      const trimmed = name.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      names.push(trimmed);
+    }
+  }
+  return names;
+}
+
+/** Body of the PATCH: a trimmed name confirms it; a blank name clears the
+ * confirmation (displayName: null) — saving an empty box always clears the
+ * speaker's name. */
 export function speakerPatchBody(name: string): {
   displayName: string | null;
 } {
@@ -425,6 +447,7 @@ export function SpeakerChip({
   row,
   mergeTargetName,
   attendeeNames,
+  filledNames,
   open,
   onOpenChange,
   onSaved,
@@ -438,6 +461,8 @@ export function SpeakerChip({
    * cached speakers query (undefined when the segment is not merged). */
   mergeTargetName: string | undefined;
   attendeeNames: string[];
+  /** Confirmed names of other speakers, merged into the dropdown. */
+  filledNames: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called after the PATCH succeeds: invalidate + close the popover. */
@@ -485,6 +510,7 @@ export function SpeakerChip({
           row={row}
           mergeTargetName={mergeTargetName}
           attendeeNames={attendeeNames}
+          filledNames={filledNames}
           onSaved={onSaved}
           onClose={() => onOpenChange(false)}
         />
@@ -499,6 +525,7 @@ function InlineSpeakerEditor({
   row,
   mergeTargetName,
   attendeeNames,
+  filledNames,
   onSaved,
   onClose,
 }: {
@@ -507,21 +534,29 @@ function InlineSpeakerEditor({
   row: SpeakerRow | undefined;
   mergeTargetName: string | undefined;
   attendeeNames: string[];
+  /** Confirmed names of other speakers, merged into the dropdown. */
+  filledNames: string[];
   onSaved: () => void;
   onClose: () => void;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const [name, setName] = useState(() => initialSpeakerName(row));
+  // The input always starts empty; the existing name (confirmed, else the
+  // suggestion) lives in the placeholder, and leads the dropdown. Saving an
+  // empty box clears the speaker's name.
+  const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const listId = useId();
 
-  // Re-seed the input whenever the row changes (name confirmed elsewhere,
-  // or the query refetched) and clear a stale error.
-  useEffect(() => {
-    setName(initialSpeakerName(row));
-    setError(false);
-  }, [row]);
+  const existingName = existingSpeakerName(row);
+  const options = mergeNameOptions([existingName], attendeeNames, filledNames);
+  const placeholder =
+    existingName ||
+    t(
+      options.length > 0
+        ? "meetings.speakerNamePickHint"
+        : "meetings.speakerNamePlaceholder",
+    );
 
   const save = useCallback(async () => {
     if (saving) return;
@@ -566,9 +601,9 @@ function InlineSpeakerEditor({
           </p>
         )}
       </div>
-      {attendeeNames.length > 0 && (
+      {options.length > 0 && (
         <datalist id={listId}>
-          {attendeeNames.map((n) => (
+          {options.map((n) => (
             <option key={n} value={n} />
           ))}
         </datalist>
@@ -576,12 +611,8 @@ function InlineSpeakerEditor({
       <Input
         value={name}
         maxLength={80}
-        list={attendeeNames.length > 0 ? listId : undefined}
-        placeholder={t(
-          attendeeNames.length > 0
-            ? "meetings.speakerNamePickHint"
-            : "meetings.speakerNamePlaceholder",
-        )}
+        list={options.length > 0 ? listId : undefined}
+        placeholder={placeholder}
         aria-label={t("meetings.themNumbered", { n: label })}
         onChange={(e) => {
           setName(e.target.value);
