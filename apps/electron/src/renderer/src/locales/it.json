@@ -941,6 +941,9 @@
       "loading": "Caricamento del modello di ricerca…",
       "loadFailed": "Il modello di ricerca non è stato caricato: {{error}}"
     },
+    "servers": {
+      "refresh": "Aggiorna"
+    },
     "picker": {
       "backToSimple": "Torna alla vista semplice"
     },

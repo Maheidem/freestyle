@@ -374,7 +374,9 @@ export async function resumeRun(
 
 /**
  * Query options for the own servers. The route probes every server live (up to
- * 3 s each), so the result stays fresh for 30 s and `refetch` is the Retry.
+ * 3 s each), so the result stays fresh for 30 s. `servers.refetch` re-probes
+ * everything (onboarding's duplicate path); the row Refresh button uses
+ * `refresh`, which probes one server and updates the cache in place.
  */
 export function serversQueryOptions() {
   return {

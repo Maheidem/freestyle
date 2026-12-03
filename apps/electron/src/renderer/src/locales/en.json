@@ -1005,6 +1005,7 @@
       "noChatModel": "{{server}} has no chat model. Select Show all models to see every model.",
       "unreachable": "Not reachable. Check that the server is running.",
       "retry": "Retry",
+      "refresh": "Refresh",
       "unauthorized": "The server needs an API key.",
       "notOpenai": "This address does not look like an OpenAI-compatible server.",
       "modelMissing": "This server does not list this model any more.",

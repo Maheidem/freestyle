@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import {
   deleteOwnServer,
   findOwnServerByUrl,
+  getOwnServer,
   insertOwnServer,
   listOwnServers,
   type OwnServer,
@@ -127,6 +128,13 @@ const servers = new Hono()
 
     const server = insertOwnServer({ baseUrl, apiKey, flavor: probe.flavor });
     return c.json(toView(server, probe), 201);
+  })
+  .post("/:id/refresh", async (c) => {
+    const server = getOwnServer(c.req.param("id"));
+    if (!server) {
+      return c.json({ error: "not_found" as const }, 404);
+    }
+    return c.json(await probeView(server));
   })
   .delete("/:id", (c) => {
     deleteOwnServer(c.req.param("id"));

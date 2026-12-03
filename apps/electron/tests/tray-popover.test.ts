@@ -456,6 +456,37 @@ const PLANNING = {
   title: "Quarterly planning review",
 };
 
+const MINUTE = 60_000;
+// The step-3 tests run in a few minutes. They start at least this far from
+// local midnight, so every event they place stays inside one local day.
+const MIDNIGHT_MARGIN_MS = 20 * MINUTE;
+
+/**
+ * Ms from `now` to the next local midnight. The card reads only the events
+ * of the local day (todayWindow in src/main/calendar.ts), so an event after
+ * midnight is not on the card, by design.
+ */
+function msToMidnight(now: number): number {
+  const d = new Date(now);
+  return (
+    new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - now
+  );
+}
+
+/** Wait until local midnight has passed when it is too close. */
+async function awayFromMidnight(): Promise<void> {
+  const left = msToMidnight(Date.now());
+  if (left >= MIDNIGHT_MARGIN_MS) return;
+  test.setTimeout(left + 2 * MINUTE + 60_000);
+  await new Promise((resolve) => setTimeout(resolve, left + 1_000));
+}
+
+/** The planning review later today: about 4 h ahead, before local midnight. */
+function planningLaterToday(now: number) {
+  const start = now + Math.min(229 * MINUTE, msToMidnight(now) - 2 * MINUTE);
+  return { ...PLANNING, start, end: start + 30 * MINUTE };
+}
+
 async function setCalendar(on: boolean): Promise<void> {
   const res = await fetch(
     `${embeddedServerUrl(app!)}/api/settings/calendar_enabled`,
@@ -472,12 +503,8 @@ async function setCalendar(on: boolean): Promise<void> {
 async function setEvents(id: string, title: string, inMs: number) {
   const now = Date.now();
   const events = [
-    { id, title, start: now + inMs, end: now + inMs + 30 * 60_000 },
-    {
-      ...PLANNING,
-      start: now + 229 * 60_000,
-      end: now + 259 * 60_000,
-    },
+    { id, title, start: now + inMs, end: now + inMs + 30 * MINUTE },
+    planningLaterToday(now),
   ];
   await app!.evaluate(({ ipcMain }, list) => {
     ipcMain.emit("e2e:fake-calendar-set", {}, list);
@@ -542,6 +569,7 @@ async function themedShots(
 }
 
 test("the Next event card shows the next event of today", async () => {
+  await awayFromMidnight();
   await setCalendar(true);
   await setEvents("e2e-roadmap-check-in", "Roadmap check-in", 90_000);
   const popover = await reopenPopover();
@@ -651,12 +679,9 @@ test("a disarmed watch starts nothing", async () => {
 });
 
 test("the card shows the armed event, also when an earlier event comes first", async () => {
+  await awayFromMidnight();
   const now = Date.now();
-  const planning = {
-    ...PLANNING,
-    start: now + 229 * 60_000,
-    end: now + 259 * 60_000,
-  };
+  const planning = planningLaterToday(now);
   const emit = (list: object[]) =>
     app!.evaluate(({ ipcMain }, events) => {
       ipcMain.emit("e2e:fake-calendar-set", {}, events);
