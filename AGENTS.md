@@ -4,6 +4,17 @@
 For long-term knowledge entries managed by [lore](https://github.com/BYK/loreai) (gotchas, patterns, decisions, architecture), see [`.lore.md`](.lore.md) in the project root.
 <!-- End lore-managed section -->
 
+## Start here: every task (hard rules)
+
+When the owner asks for a feature, a fix or any other change to this repo:
+
+1. Never edit or commit on `main`. A git hook blocks commits on `main`.
+2. Run `bash scripts/branch-status.sh` and fix every `!!` line first.
+3. Read the skill before you act: feature or fix: `pi-feature`; release: `pi-release`; unsure what comes next: `pi-ship-flow` (pi skills are in `.agents/skills/`).
+4. Look first, change nothing. Show the owner the cause and your proposal, and wait for his yes. A visible UI change also needs a prototype (`pi-proto`).
+5. After his yes, work in a worktree on a branch with a draft PR: `git worktree add ../openstyle-<topic> origin/main`, then in it `bash scripts/branch-start.sh <type/topic> <issue|-> "<goal>"`.
+6. Done means proven, not "the tests I picked pass": E2E red without the change and green with it, real-app QA with screenshots, lint, typecheck, unit tests, knip. Tell the owner what you did not run.
+
 ## Architecture
 
 Openstyle is a local-first dictation **and meeting-notes** app — a fork of `freestyle-voice/freestyle` at tag `0.7.1`, developed and tested on macOS/Apple Silicon. `apps/electron` (Electron shell) runs the `apps/server` Hono API server in an **Electron utility process**, not in the main process: main forks `out/main/server-process.js` (built from `apps/electron/src/server-host/entry.ts`, which calls `startServer()` from `@openstyle/server`) with `utilityProcess.fork`, and restarts it after a crash (`apps/electron/src/main/server-host.ts`). Main and the server talk through `process.parentPort` messages. The server listens on loopback port 4649 (the Dev flavor uses its own port), with a random-port fallback when the port is busy. The renderer talks to the server over a typed Hono RPC client for app data; OS-level actions (hotkeys, paste, tray, capture) go through `contextBridge`/`ipcRenderer`. There is no account, no hosted service and no telemetry — the only outbound network calls are to the STT/LLM providers the user configured with their own keys, plus two opt-in calls: the MLflow export of Enhance and Summarize runs, which stays off unless both `OPENSTYLE_MLFLOW_TRACKING_URI` and `OPENSTYLE_MLFLOW_EXPERIMENT_ID` are set, and one `HEAD` probe of the model endpoint before a cloud run resumes (no key, no meeting data).

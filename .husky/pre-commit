@@ -1,1 +1,9 @@
+# No commits on main, from any agent or person: work goes on a branch with a
+# draft PR (AGENTS.md "Start here"). The release script commits on
+# release/<version>, so it is not affected. Owner override, one commit:
+# OPENSTYLE_ALLOW_MAIN_COMMIT=1 git commit ...
+if [ "$(git symbolic-ref --short -q HEAD)" = "main" ] && [ "${OPENSTYLE_ALLOW_MAIN_COMMIT:-}" != "1" ]; then
+  echo "pre-commit: commits on main are blocked. Start a branch first: see 'Start here' at the top of AGENTS.md (scripts/branch-start.sh)." >&2
+  exit 1
+fi
 nano-staged
