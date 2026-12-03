@@ -79,6 +79,8 @@ function stubDeps(): LiveDeps {
   return {
     isEnabled: () => true,
     resolveModel: async () => ({
+      providerId: "local-mlx",
+      apiKey: "local",
       modelId: "qwen3-test",
       declared: ["pt"],
       language: "pt",

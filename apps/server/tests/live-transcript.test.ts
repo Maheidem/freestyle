@@ -10,7 +10,6 @@ import {
   isLiveRunning,
   type LiveDeps,
   type LiveModel,
-  pickLiveAsrModel,
   startLive,
   stopLive,
 } from "../src/lib/meetings/live/loop.js";
@@ -172,41 +171,6 @@ describe("live store", () => {
   });
 });
 
-describe("pickLiveAsrModel", () => {
-  const mlxMeeting = { provider: "local-mlx", modelId: "local-mlx/meeting-m" };
-  const mlxDictation = { provider: "local-mlx", model_id: "local-mlx/dict-m" };
-
-  it("uses the meeting model when it is local MLX", () => {
-    expect(pickLiveAsrModel(mlxMeeting, mlxDictation)).toEqual({
-      modelId: "local-mlx/meeting-m",
-    });
-  });
-
-  it("uses the dictation model when the meeting model is not local MLX", () => {
-    for (const provider of ["whisper", "server", "openai"]) {
-      expect(
-        pickLiveAsrModel({ provider, modelId: `${provider}/x` }, mlxDictation),
-      ).toEqual({ modelId: "local-mlx/dict-m" });
-    }
-  });
-
-  it("uses the dictation model when the meeting model cannot be resolved", () => {
-    expect(pickLiveAsrModel(null, mlxDictation)).toEqual({
-      modelId: "local-mlx/dict-m",
-    });
-  });
-
-  it("is provider_not_local when no model is local MLX", () => {
-    const whisper = { provider: "whisper", model_id: "whisper/base" };
-    expect(
-      pickLiveAsrModel({ provider: "server", modelId: "s/m" }, whisper),
-    ).toEqual({ unavailable: "provider_not_local" });
-    expect(pickLiveAsrModel(null, null)).toEqual({
-      unavailable: "provider_not_local",
-    });
-  });
-});
-
 /** Mic audio with 11 phrases of 2.5 s speech and 3.5 s pause: 27.5 s speech. */
 function phrases(count = 11): Int16Array {
   const parts: Int16Array[] = [silence(300)];
@@ -251,7 +215,12 @@ describe("live language lock", () => {
   });
 
   it("locks the language after the first speech and reads the early lines again", async () => {
-    const d = deps({ modelId: "qwen3-test", declared: [] });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: [],
+    });
     await startLive("m-lang", dir, d);
     await vi.waitFor(() => expect(d.detectLanguage).toHaveBeenCalledTimes(1), {
       timeout: 4000,
@@ -283,7 +252,12 @@ describe("live language lock", () => {
     // One long phrase that is still open: 12 s of speech to the end of the file.
     growingWav(join(dir, MIC_WAV), concat(silence(300), speech(12_000)));
     growingWav(join(dir, SYSTEM_WAV), silence(12_300));
-    const d = deps({ modelId: "qwen3-test", declared: [] });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: [],
+    });
     await startLive("m-lang", dir, d);
     await vi.waitFor(() => expect(d.detectLanguage).toHaveBeenCalledTimes(1), {
       timeout: 4000,
@@ -297,7 +271,13 @@ describe("live language lock", () => {
   });
 
   it("uses the known language from the first read and does not detect", async () => {
-    const d = deps({ modelId: "qwen3-test", declared: ["en"], language: "en" });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: ["en"],
+      language: "en",
+    });
     await startLive("m-lang", dir, d);
     await vi.waitFor(() => expect(calls.length).toBeGreaterThan(3));
     expect(calls.every((c) => c.language === "en")).toBe(true);
@@ -305,7 +285,12 @@ describe("live language lock", () => {
   });
 
   it("saves the locked language when the setting lists more than one", async () => {
-    const d = deps({ modelId: "qwen3-test", declared: ["en", "pt"] });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: ["en", "pt"],
+    });
     await startLive("m-lang", dir, d);
     await vi.waitFor(() =>
       expect(d.persistLanguage).toHaveBeenCalledWith("m-lang", "pt"),
@@ -316,7 +301,12 @@ describe("live language lock", () => {
   });
 
   it("falls back to the first declared language when the text does not decide", async () => {
-    const d = deps({ modelId: "qwen3-test", declared: ["en", "pt"] });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: ["en", "pt"],
+    });
     d.detectLanguage = vi.fn(async () => null);
     await startLive("m-lang", dir, d);
     await vi.waitFor(() =>
@@ -325,7 +315,12 @@ describe("live language lock", () => {
   });
 
   it("waits for more speech when auto language is not decided", async () => {
-    const d = deps({ modelId: "qwen3-test", declared: [] });
+    const d = deps({
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: [],
+    });
     d.detectLanguage = vi.fn(async () => null);
     await startLive("m-lang", dir, d);
     await vi.waitFor(() =>
@@ -342,6 +337,8 @@ describe("live loop", () => {
   let enabled = true;
   const languages: (string | undefined)[] = [];
   let model: Awaited<ReturnType<LiveDeps["resolveModel"]>> = {
+    providerId: "local-mlx",
+    apiKey: "local",
     modelId: "qwen3-test",
     declared: [],
   };
@@ -373,7 +370,12 @@ describe("live loop", () => {
     languages.length = 0;
     dictation = false;
     enabled = true;
-    model = { modelId: "qwen3-test", declared: [] };
+    model = {
+      providerId: "local-mlx",
+      apiKey: "local",
+      modelId: "qwen3-test",
+      declared: [],
+    };
   });
   afterEach(async () => {
     await stopLive("m-loop");
@@ -517,13 +519,48 @@ describe("live loop", () => {
     expect(d.transcribe).not.toHaveBeenCalled();
   });
 
+  it("keeps ticking when a provider read hangs or fails", async () => {
+    growingWav(join(dir, MIC_WAV), concat(silence(300), speech(2000)));
+    growingWav(join(dir, SYSTEM_WAV), silence(2300));
+    const d = deps();
+    d.readTimeoutMs = 80;
+    d.transcribe = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 10_000));
+      return "never";
+    });
+    await startLive("m-loop", dir, d);
+    expect(isLiveRunning("m-loop")).toBe(true);
+    // The 80 ms read timeout fires and the loop keeps ticking: each tick
+    // re-reads the open tail, so the spy keeps growing.
+    await vi.waitFor(
+      () =>
+        expect(
+          vi.mocked(d.transcribe).mock.calls.length,
+        ).toBeGreaterThanOrEqual(2),
+      { timeout: 2500 },
+    );
+    // A next tick still reads the open audio after the timeout.
+    d.transcribe = vi.fn(async () => "ok");
+    await vi.waitFor(
+      () => expect(getLive("m-loop")?.lines.length).toBeGreaterThan(0),
+      { timeout: 2500 },
+    );
+
+    // A failing provider must not freeze the loop either.
+    d.transcribe = vi.fn(async () => {
+      throw new Error("provider down");
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(isLiveRunning("m-loop")).toBe(true);
+  });
+
   it("is unavailable when the model cannot be used", async () => {
-    model = { unavailable: "provider_not_local" };
+    model = { unavailable: "no_api_key" };
     await startLive("m-loop", dir, deps());
     expect(isLiveRunning("m-loop")).toBe(false);
     expect(getLive("m-loop")).toMatchObject({
       status: "unavailable",
-      reason: "provider_not_local",
+      reason: "no_api_key",
     });
   });
 

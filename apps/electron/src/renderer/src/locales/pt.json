@@ -1545,8 +1545,13 @@
       "transcriptTitle": "Transcrição ao vivo",
       "experimental": "Experimental",
       "warming": "Carregando o modelo de transcrição...",
-      "unavailable": "A transcrição ao vivo não está disponível. Ela precisa de um modelo local de transcrição baixado.",
-      "unavailableProvider": "A transcrição ao vivo precisa de um modelo local de transcrição MLX. Defina um para reuniões ou para ditado em Configurações > Modelos.",
+      "unavailable": "A transcrição ao vivo não está disponível.",
+
+      "unavailableNoKey": "Adicione a chave de API do modelo de transcrição escolhido em Configurações > Modelos.",
+
+      "unavailableNoModel": "Escolha um modelo de transcrição para reuniões ou para ditado em Configurações > Modelos.",
+
+      "unavailableNoProvider": "O modelo de transcrição escolhido não pode ser alcançado. Verifique Configurações > Modelos.",
       "unavailableModel": "O modelo de transcrição ainda não foi baixado. Baixe-o na página Modelos.",
       "unavailableWorker": "O mecanismo local de transcrição ainda não está pronto.",
       "openLiveView": "Abrir visão ao vivo",
