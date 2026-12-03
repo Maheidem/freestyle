@@ -53,7 +53,7 @@ Screenshot: `/tmp/speaker-box-repro/popover.png` (repro script kept at
 not kept, only the PNG and the JSON logs). Vision check: the Popover was open
 and the input contained "Priya Raman" (Local Qwen 3.8 check, see below).
 
-## 2. Fix proposal
+## 2. Fix proposal (implemented)
 
 The chip popover opens **empty**, always. The dropdown offers the names
 available — calendar attendees **and** names already confirmed for other
@@ -63,24 +63,17 @@ unchanged unless the owner says otherwise.
 Files to change:
 
 - `apps/electron/src/renderer/src/pages/meetings/speakers.tsx`
-  - `initialSpeakerName(row)` (`:404`): always return `""`. Keep the exported
-    name/signature (tests may reference it) or delete+replace in the two
-    call sites — either is fine, decide with the tests.
-  - `InlineSpeakerEditor` (`:504-…`):
-    - `useState`/`useEffect` re-seed: set `""` (or keep a local "empty unless
-      the row is confirmed and the edit is a confirm-in-place — see owner
-      question Q2).
-    - The datalist (`:570`): merge `attendeeNames` with confirmed names of
-      other rows, deduped case-insensitively. Export a pure helper
-      (e.g. `availableNameOptions(row, speakers, attendeeNames)`) with a unit
-      test.
-    - Title (`:554-557`): show the **label** ("Them 1 — N segments"), not the
-      stored display/suggestion name — otherwise the stored name leaks back
-      in through the title. Use `t("meetings.speakerEditTitle", { name:
-      label-name, count })` with the `themNumbered` label, or a new
-      `speakerEditTitleEmpty` string if the owner wants a different wording.
-  - `speakerPatchBody` (`:410-415`): unchanged — a blank name still PATCHes
-    `displayName: null` (clears the confirmation) per the existing contract.
+  - `existingSpeakerName(row)`: confirmed name else suggestion else ""; used
+    as the placeholder AND the dropdown's first option.
+  - `mergeNameOptions([existingName], attendeeNames, filledNames)`: the
+    dropdown — first the existing name, then invitees, then confirmed names,
+    case-insensitive dedupe, first spellings, invitee order.
+  - `speakerPatchBody(name)`: trimmed name → `displayName`, blank → `null`
+    (saving an empty box clears the name).
+  - The input is always empty; there is no no-op rule. The title keeps the
+    `themNumbered` label (unchanged). The datalist follows the same order.
+  - `InlineSpeakerEditor` passes the trimmed value through
+    `speakerPatchBody`; `detail.tsx` passes `filledNames={confirmedNames}`.
 - `apps/electron/src/renderer/src/pages/meetings/detail.tsx`: no change
   needed; `attendeeNames` (`:292`) already comes from the calendar. The
   confirmed-names union can be computed inside the editor from `speakers` +
@@ -105,33 +98,32 @@ placeholder.
       lists the attendee names (and names already confirmed for other
       speakers).
 - [ ] Click a chip on a meeting with a confirmed name → the box opens with an
-      empty input (owner question Q2 — current behavior pre-fills the
-      confirmed name).
+      empty input; the confirmed name is the placeholder and the first
+      dropdown option (owner decision Q2).
 - [ ] Type a name → Save → the chip and all chips for that label rename;
       Escape/Cancel → the box closes.
-- [ ] A blank Save (empty input) still PATCHes `displayName: null` (or the
-      box stays open and Save is disabled — owner question Q1).
+- [ ] A blank Save (empty input) PATCHes `displayName: null` and clears the
+      confirmation.
 - [ ] Unit tests for the pure helpers pass; red-to-green E2E of the click+type+Save flow.
 - [ ] Prototype gate: `.proto/speaker-name-box/out/summary.txt` head `OK`
       (see §5).
 
-## 4. Owner questions (with recommended answers)
+## 4. Owner decisions
 
-- **Q1 — what does saving an empty box do?** (Recommended: keep the existing
-  contract — blank Save PATCHes `displayName: null`, i.e. clears the
-  confirmation. It is the same idiom as `SpeakerRowEditor` and as
-  `speakerPatchBody`. Alternative: disable Save when the input is empty —
-  avoids accidental clears, but hides the "clear" affordance.)
-- **Q2 — should a confirmed name pre-fill the input?** (Recommended: no —
-  empty box always; the confirmed name is visible in the chip itself. This
-  matches "It should open with no names there".)
-- **Q3 — should the Speakers dialog (`SpeakerRowEditor`, `:89`) get the same
-  treatment?** (Recommended: no — leave it; it commits on blur, carries merge
-  controls, and pre-filling is load-bearing there. Confirm.)
-- **Q4 — where do the "names already filled" options come from?**
-  (Recommended: `confirmedNames` from the shared speakers query, which
-  `detail.tsx:279-286` already computes — the display names of other
-  speakers, not the row's own suggested name.)
+Supersedes the Phase A recommendation (approved 2026-12-02, corrected after implementation):
+
+- **Q1 — what does saving an empty box do?** (Approved: **clears the speaker's name** — `displayName: null`. This is the original Phase A recommendation.)
+- **Q2 — the box opens empty.** Always. The speaker's current name, or else the AI-suggested name, shows as the input placeholder AND as the first option of the dropdown.
+- **Q3 — the Speakers dialog (`SpeakerRowEditor`) stays unchanged** (keeps its suggestion badge and confirm-on-blur).
+- **Q4 — the dropdown lists the calendar invite (attendee) names and the names already confirmed for speakers in this meeting**, deduped case-insensitively.
+- Keep the button label **"Save"**.
+
+Implementation invariants (see `specs/speaker-name-box-report.md`):
+
+- `existingSpeakerName(row)` = confirmed name else suggestion else ""; it is the input placeholder and the FIRST option.
+- `mergeNameOptions([existingName], attendeeNames, filledNames)` = the dropdown: first the existing name, then invitees, then confirmed names, case-insensitive dedupe, first spellings kept, invitee order preserved.
+- `speakerPatchBody(name)` = trimmed name → `displayName`, blank → `null`.
+- The input is never pre-filled; there is no no-op rule for an untouched box.
 
 ## 5. Prototype
 
