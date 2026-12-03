@@ -519,6 +519,41 @@ describe("live loop", () => {
     expect(d.transcribe).not.toHaveBeenCalled();
   });
 
+  it("keeps ticking when a provider read hangs or fails", async () => {
+    growingWav(join(dir, MIC_WAV), concat(silence(300), speech(2000)));
+    growingWav(join(dir, SYSTEM_WAV), silence(2300));
+    const d = deps();
+    d.readTimeoutMs = 80;
+    d.transcribe = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 10_000));
+      return "never";
+    });
+    await startLive("m-loop", dir, d);
+    expect(isLiveRunning("m-loop")).toBe(true);
+    // The 80 ms read timeout fires and the loop keeps ticking: each tick
+    // re-reads the open tail, so the spy keeps growing.
+    await vi.waitFor(
+      () =>
+        expect(
+          vi.mocked(d.transcribe).mock.calls.length,
+        ).toBeGreaterThanOrEqual(2),
+      { timeout: 2500 },
+    );
+    // A next tick still reads the open audio after the timeout.
+    d.transcribe = vi.fn(async () => "ok");
+    await vi.waitFor(
+      () => expect(getLive("m-loop")?.lines.length).toBeGreaterThan(0),
+      { timeout: 2500 },
+    );
+
+    // A failing provider must not freeze the loop either.
+    d.transcribe = vi.fn(async () => {
+      throw new Error("provider down");
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(isLiveRunning("m-loop")).toBe(true);
+  });
+
   it("is unavailable when the model cannot be used", async () => {
     model = { unavailable: "no_api_key" };
     await startLive("m-loop", dir, deps());

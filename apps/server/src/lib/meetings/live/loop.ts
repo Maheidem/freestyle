@@ -133,6 +133,8 @@ export interface LiveDeps {
   persistLanguage: (meetingId: string, language: string) => void;
   isDictationActive: () => boolean;
   tickMs: number;
+  /** Max ms a single read may take. Defaults to TRANSCRIBE_TIMEOUT_MS. */
+  readTimeoutMs?: number;
 }
 
 /**
@@ -345,6 +347,24 @@ function speechMsOf(seg: Segment): number {
     : seg.endMs - seg.startMs;
 }
 
+/** A read never waits longer than this: a slow or down provider must not
+ * freeze the live view. A read that times out returns "". */
+const TRANSCRIBE_TIMEOUT_MS = 10_000;
+
+/** Race a promise against a timeout. Rejects with what the timeout says. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`Live read timed out after ${ms}ms`)),
+        ms,
+      );
+      timer.unref?.();
+    }),
+  ]);
+}
+
 /** Read one segment. Returns "" for silence phrases and failed reads. */
 async function readText(
   state: LoopState,
@@ -352,13 +372,22 @@ async function readText(
   fromMs: number,
   seg: Pick<Segment, "startMs" | "endMs">,
 ): Promise<string> {
-  const text = await state.deps.transcribe({
-    providerId: state.model.providerId,
-    modelId: state.model.modelId,
-    apiKey: state.model.apiKey,
-    language: state.language,
-    pcm: slicePcm(pcm, fromMs, seg),
-  });
+  let text = "";
+  try {
+    text = await withTimeout(
+      state.deps.transcribe({
+        providerId: state.model.providerId,
+        modelId: state.model.modelId,
+        apiKey: state.model.apiKey,
+        language: state.language,
+        pcm: slicePcm(pcm, fromMs, seg),
+      }),
+      state.deps.readTimeoutMs ?? TRANSCRIBE_TIMEOUT_MS,
+    );
+  } catch (err) {
+    log.warn(`Live read failed: ${errorMessage(err)}`);
+    return "";
+  }
   state.warm = true;
   if (isHallucination({ startMs: seg.startMs, endMs: seg.endMs, text })) {
     return "";
