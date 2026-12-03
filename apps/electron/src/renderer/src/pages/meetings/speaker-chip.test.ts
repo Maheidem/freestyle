@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   existingSpeakerName,
   mergeNameOptions,
-  speakerEditDecision,
+  speakerPatchBody,
 } from "./speakers";
 import type { SpeakerRow } from "./types";
 
@@ -38,67 +38,34 @@ describe("existingSpeakerName", () => {
 });
 
 describe("mergeNameOptions", () => {
-  it("merges invitee and filled names in order", () => {
-    expect(mergeNameOptions(["Ana", "Bob"], ["Cid", "ana"])).toEqual([
-      "Ana",
-      "Bob",
-      "Cid",
-    ]);
+  it("puts the existing name first, then invitees, then confirmed names", () => {
+    expect(
+      mergeNameOptions(["Zoe Chen"], ["Alice", "Bob"], ["Cid Diaz", "Alice"]),
+    ).toEqual(["Zoe Chen", "Alice", "Bob", "Cid Diaz"]);
   });
 
   it("deduplicates case-insensitively and keeps the first spelling", () => {
-    expect(mergeNameOptions(["  Alice ", "ALICE"], ["alice", "Bob"])).toEqual([
-      "Alice",
-      "Bob",
-    ]);
+    expect(
+      mergeNameOptions([" Alice "], ["ALICE", "alice", "Bob"], ["alice"]),
+    ).toEqual(["Alice", "Bob"]);
   });
 
   it("trims and drops empty names", () => {
-    expect(mergeNameOptions(["", "  "], ["Bob "])).toEqual(["Bob"]);
+    expect(mergeNameOptions(["  "], [""], ["Bob "])).toEqual(["Bob"]);
   });
 
-  it("returns an empty list when both groups are empty", () => {
-    expect(mergeNameOptions([], [])).toEqual([]);
+  it("returns an empty list when every group is empty", () => {
+    expect(mergeNameOptions([], [], [])).toEqual([]);
   });
 });
 
-describe("speakerEditDecision", () => {
-  it("is a no-op when the field was not edited", () => {
-    expect(speakerEditDecision("", false, row({}))).toEqual({
-      kind: "noop",
-    });
-    expect(speakerEditDecision("Ana", false, row({}))).toEqual({
-      kind: "noop",
-    });
+describe("speakerPatchBody", () => {
+  it("sends the trimmed name when one is given", () => {
+    expect(speakerPatchBody("  Ana  ")).toEqual({ displayName: "Ana" });
   });
 
-  it("is a no-op when the field is unchanged from the confirmed name", () => {
-    const confirmed = row({ displayName: "Ana" });
-    expect(speakerEditDecision("Ana", true, confirmed)).toEqual({
-      kind: "noop",
-    });
-    expect(speakerEditDecision("  Ana  ", true, confirmed)).toEqual({
-      kind: "noop",
-    });
-  });
-
-  it("patches the trimmed name when the user typed one", () => {
-    const decision = speakerEditDecision("  Ana  ", true, row({}));
-    expect(decision).toEqual({
-      kind: "patch",
-      body: { displayName: "Ana" },
-    });
-  });
-
-  it("patches null when the user edited the field and then emptied it", () => {
-    const confirmed = row({ displayName: "Ana" });
-    expect(speakerEditDecision("", true, confirmed)).toEqual({
-      kind: "patch",
-      body: { displayName: null },
-    });
-    expect(speakerEditDecision("   ", true, confirmed)).toEqual({
-      kind: "patch",
-      body: { displayName: null },
-    });
+  it("sends null for a blank name — saving an empty box clears the name", () => {
+    expect(speakerPatchBody("")).toEqual({ displayName: null });
+    expect(speakerPatchBody("   ")).toEqual({ displayName: null });
   });
 });

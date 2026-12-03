@@ -17,11 +17,13 @@ import {
 import { openMeeting, seedMeeting } from "./helpers/enhance-fixture";
 
 // The inline speaker editor of the transcript (specs/speaker-name-box.md):
-// the box opens empty, the existing name is the placeholder, Save on an
-// untouched field is a no-op, and a field edited then emptied on purpose
-// clears the confirmation. Realistic data: 4 Them 1 lines, a calendar
-// invite with three fictional attendees, one unconfirmed AI suggestion
-// for Them 1.
+// the box opens empty, the existing name (confirmed, else the suggestion)
+// is the input placeholder AND the first option of the dropdown, which
+// lists the invitee names and the names already confirmed for speakers in
+// this meeting (deduped case-insensitively), and saving an empty box
+// clears the name. Realistic data: 4 Them 1 lines and 2 Them 2 lines, a
+// calendar invite with three fictional attendees, one unconfirmed AI
+// suggestion for Them 1 and one confirmed name (Jordan Blake) for Them 2.
 
 test.describe.configure({ mode: "serial" });
 
@@ -31,12 +33,15 @@ const TITLE = "Garden onboarding sync";
 let app: ElectronApplication;
 let page: Page;
 let userDataDir: string;
-let patchCount = 0;
 
 const chips = () => page.getByTestId("meetings-speaker-chip");
 const inputs = () => page.getByTestId("meetings-speaker-chip-input");
+const dropdownOptions = () =>
+  page
+    .locator("datalist option")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("value")));
 
-function seedSuggestions(): void {
+function seedSpeakers(): void {
   const db = new DatabaseSync(join(userDataDir, "freestyle.db"));
   try {
     db.exec("PRAGMA busy_timeout = 5000");
@@ -70,6 +75,12 @@ function seedSuggestions(): void {
           suggested_kind, updated_at)
        VALUES (?, '1', ?, ?, 'name', ?)`,
     ).run(MEETING, "Priya Raman", "addressed as Priya", Date.now());
+    // A confirmed name for Them 2 (also an invitee — the dedupe case).
+    db.prepare(
+      `INSERT INTO meeting_speakers
+         (meeting_id, speaker_label, display_name, confirmed_at, updated_at)
+       VALUES (?, '2', ?, ?, ?)`,
+    ).run(MEETING, "Jordan Blake", Date.now(), Date.now());
   } finally {
     db.close();
   }
@@ -87,10 +98,6 @@ test.beforeAll(async () => {
   );
   app = await launchOpenstyle({ userDataDir, timeout: 60_000 });
   page = await waitForDashboardWindow(app, 25_000);
-  await page.route("**/api/meetings/*/speakers/*", (route) => {
-    if (route.request().method() === "PATCH") patchCount++;
-    void route.continue();
-  });
   const settingsRes = await fetch(
     `${embeddedServerUrl(app)}/api/settings/meeting_enhance_prompt_seen`,
     {
@@ -138,7 +145,7 @@ test.beforeAll(async () => {
       text: "And I will update the help article.",
     },
   ]);
-  seedSuggestions();
+  seedSpeakers();
   // openMeeting reloads the page, which is what makes the seeded meeting
   // visible in the list.
   await openMeeting(page, TITLE);
@@ -150,51 +157,53 @@ test.afterAll(async () => {
   if (userDataDir) rmSync(userDataDir, { recursive: true, force: true });
 });
 
-test("the box opens empty with the existing name as placeholder; an untouched Save is a no-op", async () => {
-  const before = patchCount;
+test("the box opens empty; the existing name is the placeholder and the first dropdown option", async () => {
   await chips().nth(0).click();
   await expect(inputs()).toHaveCount(1, { timeout: 10_000 });
   await expect(inputs()).toBeVisible();
-  // The input is never pre-filled; the existing suggestion stays visible
-  // as the placeholder.
   await expect(inputs()).toHaveValue("");
   await expect(inputs()).toHaveAttribute("placeholder", "Priya Raman");
-
-  // An untouched Save must not wipe or change anything.
-  await page.getByTestId("meetings-speaker-chip-save").click();
+  // Dropdown: existing name first, then the invitee names and the confirmed
+  // names of this meeting's speakers, deduped case-insensitively.
+  await expect
+    .poll(async () => await dropdownOptions())
+    .toEqual(["Priya Raman", "Jordan Blake", "Tomás Herrera"]);
+  // Close the box so the next test's clicks are not intercepted by it.
+  await page.keyboard.press("Escape");
   await expect(inputs()).toHaveCount(0, { timeout: 10_000 });
-  expect(patchCount, "no PATCH for an untouched field").toBe(before);
-  await expect(chips().nth(0)).toHaveText(/^them 1$/i);
 });
 
-test("typing a name and saving renames every chip of the speaker", async () => {
-  const before = patchCount;
+test("saving an empty box clears the confirmed name", async () => {
+  await expect(chips().nth(1)).toHaveText(/^jordan blake$/i);
+  await chips().nth(1).click();
+  await expect(inputs()).toHaveValue("");
+  await expect(inputs()).toHaveAttribute("placeholder", "Jordan Blake");
+  await page.getByTestId("meetings-speaker-chip-save").click();
+  await expect(inputs()).toHaveCount(0, { timeout: 10_000 });
+  for (const i of [1, 5]) {
+    await expect(chips().nth(i)).toHaveText(/^them 2$/i, { timeout: 10_000 });
+  }
+});
+
+test("typing a name and saving renames every chip; saving an empty box then clears it", async () => {
   await chips().nth(0).click();
   await expect(inputs()).toHaveValue("");
   await inputs().fill("Ana Ferreira");
   await page.getByTestId("meetings-speaker-chip-save").click();
   await expect(inputs()).toHaveCount(0, { timeout: 10_000 });
-  expect(patchCount, "one PATCH for the rename").toBe(before + 1);
   for (const i of [0, 2, 3, 4]) {
     await expect(chips().nth(i)).toHaveText(/^ana ferreira$/i, {
       timeout: 10_000,
     });
   }
-  await expect(chips().nth(1)).toHaveText(/^them 2$/i);
-  await expect(chips().nth(5)).toHaveText(/^them 2$/i);
-});
-
-test("a field edited then emptied on purpose clears the confirmation", async () => {
-  const before = patchCount;
+  // The confirmed name is back as the placeholder and the first option.
   await chips().nth(0).click();
-  await expect(inputs()).toHaveValue("");
   await expect(inputs()).toHaveAttribute("placeholder", "Ana Ferreira");
-  // The user edits and then empties the field on purpose.
-  await inputs().fill("Ana Ferreira");
-  await inputs().fill("");
+  await expect
+    .poll(async () => await dropdownOptions())
+    .toEqual(["Ana Ferreira", "Jordan Blake", "Priya Raman", "Tomás Herrera"]);
   await page.getByTestId("meetings-speaker-chip-save").click();
   await expect(inputs()).toHaveCount(0, { timeout: 10_000 });
-  expect(patchCount, "one PATCH for the clear").toBe(before + 1);
   for (const i of [0, 2, 3, 4]) {
     await expect(chips().nth(i)).toHaveText(/^them 1$/i, { timeout: 10_000 });
   }

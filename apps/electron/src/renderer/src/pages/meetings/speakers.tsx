@@ -399,17 +399,18 @@ export function SpeakersDialog({
 // read-while-naming affordance, so it never auto-saves.
 // ---------------------------------------------------------------------------
 
-/** The name a freshly opened editor shows as the input placeholder: the
- * confirmed name, else the AI suggestion, else "" (the caller falls back
- * to the pick-hint placeholder). The input itself is never pre-filled — the
- * dialog's Suggestion badge (Q2/approved 2026-12-02). */
+/** The name a freshly opened editor surfaces as the input placeholder and
+ * the FIRST dropdown option: the confirmed name, else the AI suggestion,
+ * else "" (the caller falls back to the pick-hint placeholder and skips
+ * the first option). The input itself is never pre-filled. */
 export function existingSpeakerName(row: SpeakerRow | undefined): string {
   return row?.displayName ?? row?.suggestedName ?? "";
 }
 
-/** Names offered by the dropdown: invitee names merged with names already
- * confirmed for other speakers (Q4/approved 2026-12-02), deduplicated
- * case-insensitively, first spellings kept, invitee order preserved. */
+/** Names offered by the dropdown: the existing name first, then the invitee
+ * names and the confirmed names of the speakers in this meeting,
+ * deduplicated case-insensitively, first spellings kept, invitee order
+ * preserved. */
 export function mergeNameOptions(...groups: string[][]): string[] {
   const seen = new Set<string>();
   const names: string[] = [];
@@ -425,19 +426,14 @@ export function mergeNameOptions(...groups: string[][]): string[] {
   return names;
 }
 
-/** What a Save/Enter does to the shared state: nothing when the field was
- * not edited or was not changed from the confirmed name; otherwise a
- * PATCH of the trimmed name — a blank one clears the confirmation
- * (displayName: null), mirroring the Speakers dialog's commit idiom. */
-export function speakerEditDecision(
-  name: string,
-  dirty: boolean,
-  row: SpeakerRow | undefined,
-): { kind: "noop" } | { kind: "patch"; body: { displayName: string | null } } {
+/** Body of the PATCH: a trimmed name confirms it; a blank name clears the
+ * confirmation (displayName: null) — saving an empty box always clears the
+ * speaker's name. */
+export function speakerPatchBody(name: string): {
+  displayName: string | null;
+} {
   const next = name.trim();
-  const current = row?.displayName ?? "";
-  if (!dirty || next === current) return { kind: "noop" };
-  return { kind: "patch", body: { displayName: next || null } };
+  return { displayName: next || null };
 }
 
 /** The chip looks exactly like the plain span it replaces, plus a
@@ -545,16 +541,15 @@ function InlineSpeakerEditor({
 }): React.JSX.Element {
   const { t } = useTranslation();
   // The input always starts empty; the existing name (confirmed, else the
-  // suggestion) lives in the placeholder. `dirty` tracks whether the user
-  // actually typed — an untouched field makes Save/Enter a no-op.
+  // suggestion) lives in the placeholder, and leads the dropdown. Saving an
+  // empty box clears the speaker's name.
   const [name, setName] = useState("");
-  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const listId = useId();
 
-  const options = mergeNameOptions(attendeeNames, filledNames);
   const existingName = existingSpeakerName(row);
+  const options = mergeNameOptions([existingName], attendeeNames, filledNames);
   const placeholder =
     existingName ||
     t(
@@ -565,11 +560,6 @@ function InlineSpeakerEditor({
 
   const save = useCallback(async () => {
     if (saving) return;
-    const decision = speakerEditDecision(name, dirty, row);
-    if (decision.kind === "noop") {
-      onClose();
-      return;
-    }
     setSaving(true);
     setError(false);
     try {
@@ -577,7 +567,7 @@ function InlineSpeakerEditor({
         ":label"
       ].$patch({
         param: { id: meetingId, label },
-        json: decision.body,
+        json: speakerPatchBody(name),
       });
       if (!res.ok) {
         setError(true);
@@ -587,7 +577,7 @@ function InlineSpeakerEditor({
     } finally {
       setSaving(false);
     }
-  }, [saving, meetingId, label, name, dirty, row, onSaved, onClose]);
+  }, [saving, meetingId, label, name, onSaved]);
 
   const titleName =
     row?.displayName ?? t("meetings.themNumbered", { n: label });
@@ -626,7 +616,6 @@ function InlineSpeakerEditor({
         aria-label={t("meetings.themNumbered", { n: label })}
         onChange={(e) => {
           setName(e.target.value);
-          setDirty(true);
           setError(false);
         }}
         onKeyDown={(e) => {
