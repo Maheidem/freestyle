@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0-alpha.9
+
+### New Features ✨
+
+- (meetings) Live view works with any transcription model by @Maheidem in [#464](https://github.com/Maheidem/openstyle/pull/464)
+
+### Other
+
+- docs/working-rules by @Maheidem in [#462](https://github.com/Maheidem/openstyle/pull/462)
+
 ## 3.1.0-alpha.8
 
 ### New Features ✨
