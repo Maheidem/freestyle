@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.1.0
+
+### New Features ✨
+
+#### Meetings
+- Connect an AI agent: a new Settings > Agents screen and a one-click "Connect your agent" card for Claude Code, pi and Codex. Through MCP, agents can read and change meetings, folders, vocabulary and settings, rewrite summaries, fix enhanced transcripts and set attendees. by @Maheidem in [#426](https://github.com/Maheidem/openstyle/pull/426), [#427](https://github.com/Maheidem/openstyle/pull/427) and [#428](https://github.com/Maheidem/openstyle/pull/428)
+- Sub-folders: organize meetings two levels deep. by @Maheidem in [#441](https://github.com/Maheidem/openstyle/pull/441)
+- AI title for new and imported meetings. by @Maheidem in [#442](https://github.com/Maheidem/openstyle/pull/442)
+- Import WebM, MKV and FLAC recordings, and link a meeting to a calendar event. by @Maheidem in [#446](https://github.com/Maheidem/openstyle/pull/446)
+- Click a transcript speaker chip to edit the name inline. by @Maheidem in [#449](https://github.com/Maheidem/openstyle/pull/449)
+- Live view works with any transcription model. by @Maheidem in [#464](https://github.com/Maheidem/openstyle/pull/464)
+
+#### Other
+- Per-language WPM and words share in History. by @Maheidem in [#444](https://github.com/Maheidem/openstyle/pull/444)
+- Refresh button on configured model servers. by @Maheidem in [#458](https://github.com/Maheidem/openstyle/pull/458)
+
+### Bug Fixes 🐛
+- Agent tools now page long lists, and the live transcript cursor no longer skips lines. by @Maheidem in [#435](https://github.com/Maheidem/openstyle/pull/435)
+- Summary instructions popover stays inside the window. by @Maheidem in [#437](https://github.com/Maheidem/openstyle/pull/437)
+- One speaker chip opens exactly one name popover. by @Maheidem in [#457](https://github.com/Maheidem/openstyle/pull/457)
+- Speaker name box opens empty with invite and given names. by @Maheidem in [#459](https://github.com/Maheidem/openstyle/pull/459)
+
 ## 3.1.0-alpha.9
 
 ### New Features ✨
